@@ -1,12 +1,48 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="pt-BR" class="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Conversor & Otimizador de Imagens Pro</title>
+  <title>MediaPro Tools - Conversor de Imagens em Lote e Editor de Video</title>
+  <meta name="description" content="MediaPro Tools: converta e otimize imagens em lote e edite videos inteiramente no navegador. Processamento 100% local, rapido e privado.">
+  <meta name="keywords" content="converter imagem, otimizar imagem, webp, jpeg, png, cortar video, editor video online, MediaPro Tools">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://mediaprotools.com/">
+
+  <!-- Open Graph -->
+  <meta property="og:title" content="MediaPro Tools - Conversor e Editor de Midia no Navegador">
+  <meta property="og:description" content="Converta e otimize imagens em lote e edite videos direto no seu navegador. 100% local e privado.">
+  <meta property="og:type" content="website">
+
+  <!-- Schema.org FAQ for SEO -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Meus arquivos ficam seguros no MediaPro Tools?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Sim. Todo o processamento acontece 100% no seu navegador. Seus arquivos nunca saem do seu dispositivo." }
+      },
+      {
+        "@type": "Question",
+        "name": "Qual e o limite de tamanho dos arquivos?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Nao ha limite especifico alem da capacidade do seu navegador e memoria do dispositivo." }
+      },
+      {
+        "@type": "Question",
+        "name": "Quais formatos de imagem sao suportados?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Suportamos conversao entre PNG, JPEG e WebP para imagens." }
+      }
+    ]
+  }
+  </script>
+
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
+      darkMode: 'class',
       theme: {
         extend: {
           colors: {
@@ -23,605 +59,521 @@
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
     *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body { font-family: 'Inter', system-ui, sans-serif; }
     .drop-zone { transition: all .25s ease; }
-    .drop-zone.drag-over {
-      border-color: #3b82f6; background: #eff6ff;
-      box-shadow: 0 0 0 4px rgba(59,130,246,.15);
-    }
+    .drop-zone.drag-over { border-color: #3b82f6; background: #eff6ff; box-shadow: 0 0 0 4px rgba(59,130,246,.15); }
+    .dark .drop-zone.drag-over { border-color: #60a5fa; background: rgba(59,130,246,.1); }
     .fade-in { animation: fadeIn .35s ease both; }
     @keyframes fadeIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
     .progress-bar { transition: width .4s ease; }
-    .format-btn.active { background-color: #2563eb; color: #fff; border-color: #2563eb; }
+    .tab-btn { border-bottom: 2px solid transparent; }
+    .tab-btn.active { color: #2563eb; border-bottom-color: #2563eb; }
+    .dark .tab-btn.active { color: #60a5fa; }
+    .page-section { display:none; }
+    .page-section.active { display:block; animation: fadeIn .3s ease both; }
     input[type=number]::-webkit-inner-spin-button,
-    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
-    input[type=number] { -moz-appearance: textfield; }
-    .card-image { transition: transform .2s ease, box-shadow .2s ease; }
-    .card-image:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0,0,0,.08); }
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance:none; margin:0; }
+    input[type=number] { -moz-appearance:textfield; }
+    .card-hover { transition: transform .2s ease, box-shadow .2s ease; }
+    .card-hover:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0,0,0,.08); }
     ::-webkit-scrollbar { width: 6px; }
-    ::-webkit-scrollbar-track { background: #f1f5f9; }
-    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+    ::-webkit-scrollbar-track { background:#f1f5f9; }
+    .dark ::-webkit-scrollbar-track { background:#1e293b; }
+    ::-webkit-scrollbar-thumb { background:#cbd5e1; border-radius:3px; }
+    .dark ::-webkit-scrollbar-thumb { background:#475569; }
     .spinner { animation: spin 1s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
+    .ad-slot { border:2px dashed #e2e8f0; border-radius:1rem; padding:1.5rem; text-align:center; }
+    .dark .ad-slot { border-color:#334155; }
+    .ad-slot .ad-label { font-size:10px; color:#cbd5e1; text-transform:uppercase; letter-spacing:.08em; font-weight:500; margin-bottom:.5rem; }
+    .dark .ad-slot .ad-label { color:#64748b; }
+    .ad-slot .ad-box { background:#f1f5f9; border-radius:.75rem; display:flex; align-items:center; justify-content:center; color:#94a3b8; font-size:12px; }
+    .dark .ad-slot .ad-box { background:#1e293b; color:#64748b; }
+    .faq-item summary { cursor: pointer; list-style: none; }
+    .faq-item summary::-webkit-details-marker { display: none; }
+    .faq-item[open] .faq-icon { transform: rotate(45deg); }
+    .faq-icon { transition: transform .2s ease; }
   </style>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-300">
 
-  <!-- HEADER -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-40">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between">
-      <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center">
-          <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+  <!-- ===================== HEADER ===================== -->
+  <header class="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-40 shadow-sm transition-colors duration-300">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-16">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center">
+            <svg class="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+          </div>
+          <div>
+            <h1 class="text-lg font-bold text-slate-900 dark:text-white leading-tight">MediaPro <span class="text-brand-600 dark:text-brand-400">Tools</span></h1>
+            <p class="text-[11px] text-slate-400 leading-none hidden sm:block">Processamento 100% local</p>
+          </div>
         </div>
-        <div>
-          <h1 class="text-lg font-bold text-slate-900 leading-tight">Image Pro</h1>
-          <p class="text-[11px] text-slate-400 leading-none hidden sm:block">Conversor & Otimizador</p>
+        <div class="flex items-center gap-3">
+          <!-- Dark mode toggle -->
+          <button id="themeToggle" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors flex items-center justify-center" title="Alternar tema">
+            <svg id="iconSun" class="w-5 h-5 hidden" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+            <svg id="iconMoon" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+          </button>
+          <span class="hidden md:flex items-center gap-1.5 text-xs text-slate-400 bg-slate-50 dark:bg-slate-800 px-3 py-1.5 rounded-full">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
+            Seus arquivos nao saem do navegador
+          </span>
         </div>
       </div>
-      <div class="flex items-center gap-3">
-        <span class="hidden md:flex items-center gap-1.5 text-xs text-slate-400 bg-slate-50 px-3 py-1.5 rounded-full">
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
-          100% Client-Side
-        </span>
-        <button id="clearAllBtn" class="text-xs text-slate-400 hover:text-red-500 transition-colors hidden" title="Limpar tudo">
-          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
-        </button>
-      </div>
+
+      <!-- TABS -->
+      <nav class="flex gap-1 -mb-px overflow-x-auto" id="mainTabs">
+        <button data-section="imagens" class="tab-btn active font-semibold text-sm px-4 py-3 whitespace-nowrap transition-colors flex items-center gap-2">Imagens</button>
+        <button data-section="videos" class="tab-btn font-medium text-sm px-4 py-3 whitespace-nowrap text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors flex items-center gap-2">Videos</button>
+        <button data-section="sobre" class="tab-btn font-medium text-sm px-4 py-3 whitespace-nowrap text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors flex items-center gap-2">Sobre Nos</button>
+        <button data-section="faq" class="tab-btn font-medium text-sm px-4 py-3 whitespace-nowrap text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors flex items-center gap-2">FAQ</button>
+        <button data-section="privacidade" class="tab-btn font-medium text-sm px-4 py-3 whitespace-nowrap text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors flex items-center gap-2">Politica de Privacidade</button>
+      </nav>
     </div>
   </header>
 
-  <!-- MAIN -->
-  <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+  <!-- ===================== MAIN ===================== -->
+  <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
 
-    <!-- HERO -->
-    <section class="text-center mb-8 sm:mb-10">
-      <h2 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 mb-3 tracking-tight">
-        Converta e otimize suas imagens
-      </h2>
-      <p class="text-slate-500 max-w-2xl mx-auto text-sm sm:text-base leading-relaxed">
-        Arraste suas imagens, ajuste a qualidade, redimensione e converta entre PNG, JPEG e WebP.
-        Tudo acontece direto no seu navegador &mdash; sem envio de dados.
-      </p>
+    <!-- ========== SECAO IMAGENS ========== -->
+    <section id="sec-imagens" class="page-section active">
+      <div class="text-center mb-8">
+        <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white mb-3 tracking-tight">Conversor e Otimizador de Imagens em Lote</h2>
+        <p class="text-slate-500 dark:text-slate-400 max-w-2xl mx-auto text-sm sm:text-base">Redimensione, ajuste a qualidade e converta varias imagens de uma vez. Tudo direto no seu navegador.</p>
+      </div>
+
+      <div class="flex flex-col lg:flex-row gap-6 lg:gap-8">
+        <div class="flex-1 min-w-0 space-y-5">
+
+          <div id="dropZoneImg" class="drop-zone border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-8 sm:p-12 text-center cursor-pointer bg-white dark:bg-slate-900 hover:border-brand-400 transition-colors">
+            <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-brand-50 dark:bg-brand-900/30 flex items-center justify-center">
+              <svg class="w-7 h-7 text-brand-500 dark:text-brand-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0l-4 4m4-4l4 4M4 20h16"/></svg>
+            </div>
+            <p class="text-slate-700 dark:text-slate-200 font-semibold text-base mb-1">Arraste suas imagens aqui</p>
+            <p class="text-sm text-slate-400 dark:text-slate-500 mb-4">ou clique para selecionar do computador</p>
+            <input type="file" id="fileInputImg" multiple accept="image/png,image/jpeg,image/webp" class="hidden">
+            <span class="inline-flex items-center gap-1.5 text-sm bg-brand-600 text-white px-5 py-2.5 rounded-xl font-semibold hover:bg-brand-700 transition-colors shadow-sm shadow-brand-200 dark:shadow-brand-900/30">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+              Selecionar arquivos
+            </span>
+            <p class="text-xs text-slate-400 dark:text-slate-500 mt-3">Aceita PNG, JPG, JPEG e WebP</p>
+          </div>
+
+          <div id="imgControls" class="hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-5 transition-colors">
+            <div>
+              <label class="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2.5 block">Formato de saida</label>
+              <div class="flex flex-wrap gap-2">
+                <button data-format="image/webp" class="fmt-img active bg-brand-600 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-all">WebP</button>
+                <button data-format="image/jpeg" class="fmt-img bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 px-4 py-2 rounded-xl text-sm font-semibold hover:border-slate-300 transition-all">JPEG</button>
+                <button data-format="image/png" class="fmt-img bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 px-4 py-2 rounded-xl text-sm font-semibold hover:border-slate-300 transition-all">PNG</button>
+              </div>
+              <p id="imgFormatNote" class="text-xs text-slate-400 dark:text-slate-500 mt-2">Compressao com perda - ajuste a qualidade abaixo.</p>
+            </div>
+
+            <div id="imgQualitySection">
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-sm font-semibold text-slate-700 dark:text-slate-200">Qualidade</label>
+                <span id="imgQualityValue" class="text-sm font-bold text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-900/30 px-2.5 py-0.5 rounded-lg">80%</span>
+              </div>
+              <input id="imgQualityRange" type="range" min="10" max="100" value="80" step="1" class="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full appearance-none cursor-pointer accent-brand-600">
+              <div class="flex justify-between text-[11px] text-slate-400 dark:text-slate-500 mt-1 px-0.5"><span>Arquivo menor</span><span>Melhor qualidade</span></div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-sm font-semibold text-slate-700 dark:text-slate-200">Redimensionar (opcional)</label>
+                <label class="relative inline-flex items-center cursor-pointer">
+                  <input type="checkbox" id="imgResizeToggle" class="sr-only peer">
+                  <div class="w-9 h-5 bg-slate-200 dark:bg-slate-700 peer-focus:ring-2 peer-focus:ring-brand-300 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-brand-600"></div>
+                </label>
+              </div>
+              <div id="imgResizeFields" class="hidden mt-3">
+                <div class="grid grid-cols-2 gap-3">
+                  <div><label class="text-xs text-slate-500 dark:text-slate-400 mb-1 block">Largura (px)</label><input id="imgResizeW" type="number" min="1" max="10000" placeholder="Ex: 1920" class="w-full border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"></div>
+                  <div><label class="text-xs text-slate-500 dark:text-slate-400 mb-1 block">Altura (px)</label><input id="imgResizeH" type="number" min="1" max="10000" placeholder="Ex: 1080" class="w-full border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"></div>
+                </div>
+                <p class="text-[11px] text-slate-400 dark:text-slate-500 mt-2">Preencha apenas uma dimensao para manter a proporcao.</p>
+              </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3 pt-2">
+              <button id="imgConvertAll" class="flex-1 inline-flex items-center justify-center gap-2 bg-brand-600 text-white px-6 py-3 rounded-xl font-semibold text-sm hover:bg-brand-700 transition-colors shadow-sm shadow-brand-200 dark:shadow-brand-900/30">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                Converter todas
+              </button>
+              <button id="imgZipDownload" class="hidden flex-1 inline-flex items-center justify-center gap-2 bg-emerald-600 text-white px-6 py-3 rounded-xl font-semibold text-sm hover:bg-emerald-700 transition-colors shadow-sm shadow-emerald-200 dark:shadow-emerald-900/30">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
+                Baixar tudo (.zip)
+              </button>
+            </div>
+          </div>
+
+          <div id="imgPreviewSection" class="hidden">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-semibold text-slate-800 dark:text-slate-200 text-sm">Imagens carregadas</h3>
+              <span id="imgCount" class="text-xs text-slate-400 dark:text-slate-500 bg-slate-100 dark:bg-slate-800 px-2 py-1 rounded-lg">0 imagens</span>
+            </div>
+            <div id="imgPreviewList" class="space-y-2.5"></div>
+          </div>
+
+          <div id="imgResultsSection" class="hidden">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-semibold text-slate-800 dark:text-slate-200 text-sm">Conversoes concluidas</h3>
+              <span id="imgTotalSaved" class="text-xs font-semibold text-emerald-600 dark:text-emerald-400"></span>
+            </div>
+            <div id="imgResultsList" class="space-y-2.5"></div>
+          </div>
+
+          <div class="ad-slot">
+            <p class="ad-label">Publicidade</p>
+            <div class="ad-box py-8">Google AdSense - Banner 728x90</div>
+          </div>
+        </div>
+
+        <aside class="w-full lg:w-72 flex-shrink-0 space-y-4">
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 transition-colors">
+            <h4 class="font-semibold text-slate-800 dark:text-slate-200 text-sm mb-3">Como funciona</h4>
+            <ol class="space-y-3">
+              <li class="flex items-start gap-2.5 text-xs text-slate-500 dark:text-slate-400"><span class="w-5 h-5 rounded-full bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 flex items-center justify-center text-[10px] font-bold flex-shrink-0 mt-0.5">1</span>Arraste ou selecione suas imagens</li>
+              <li class="flex items-start gap-2.5 text-xs text-slate-500 dark:text-slate-400"><span class="w-5 h-5 rounded-full bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 flex items-center justify-center text-[10px] font-bold flex-shrink-0 mt-0.5">2</span>Escolha formato, qualidade e tamanho</li>
+              <li class="flex items-start gap-2.5 text-xs text-slate-500 dark:text-slate-400"><span class="w-5 h-5 rounded-full bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 flex items-center justify-center text-[10px] font-bold flex-shrink-0 mt-0.5">3</span>Converter em lote e baixe tudo em .zip</li>
+            </ol>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 transition-colors">
+            <h4 class="font-semibold text-slate-800 dark:text-slate-200 text-sm mb-3">Estatisticas</h4>
+            <div class="space-y-2.5">
+              <div class="flex justify-between items-center"><span class="text-xs text-slate-500 dark:text-slate-400">Convertidas</span><span class="text-sm font-bold text-slate-800 dark:text-slate-200" id="imgStatCount">0</span></div>
+              <div class="flex justify-between items-center"><span class="text-xs text-slate-500 dark:text-slate-400">Original</span><span class="text-sm font-semibold text-slate-600 dark:text-slate-400" id="imgStatOrig">0 B</span></div>
+              <div class="flex justify-between items-center"><span class="text-xs text-slate-500 dark:text-slate-400">Final</span><span class="text-sm font-semibold text-slate-600 dark:text-slate-400" id="imgStatFinal">0 B</span></div>
+              <div class="border-t border-slate-100 dark:border-slate-800 pt-2.5 flex justify-between items-center"><span class="text-xs font-medium text-slate-600 dark:text-slate-300">Economia</span><span class="text-sm font-bold text-emerald-600 dark:text-emerald-400" id="imgStatSaved">0 B</span></div>
+            </div>
+          </div>
+          <div class="ad-slot">
+            <p class="ad-label">Publicidade</p>
+            <div class="ad-box aspect-[4/5]">AdSense<br>300x250</div>
+          </div>
+        </aside>
+      </div>
     </section>
 
-    <!-- LAYOUT -->
-    <div class="flex flex-col lg:flex-row gap-6 lg:gap-8">
+    <!-- ========== SECAO VIDEOS ========== -->
+    <section id="sec-videos" class="page-section">
+      <div class="text-center mb-8">
+        <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white mb-3 tracking-tight">Editor Rapido de Videos</h2>
+        <p class="text-slate-500 dark:text-slate-400 max-w-2xl mx-auto text-sm sm:text-base">Corte trechos e remova o audio de seus videos diretamente no navegador. Tudo fica na sua maquina.</p>
+      </div>
 
-      <!-- COLUNA PRINCIPAL -->
-      <div class="flex-1 min-w-0 space-y-5">
-
-        <!-- DROP ZONE -->
-        <div id="dropZone" class="drop-zone border-2 border-dashed border-slate-300 rounded-2xl p-8 sm:p-12 text-center cursor-pointer bg-white hover:border-brand-400">
-          <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-brand-50 flex items-center justify-center">
-            <svg class="w-7 h-7 text-brand-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0l-4 4m4-4l4 4M4 20h16"/></svg>
-          </div>
-          <p class="text-slate-700 font-semibold text-base mb-1">Arraste suas imagens aqui</p>
-          <p class="text-sm text-slate-400 mb-4">ou clique para selecionar do computador</p>
-          <input type="file" id="fileInput" multiple accept="image/png,image/jpeg,image/webp" class="hidden">
-          <span class="inline-flex items-center gap-1.5 text-sm bg-brand-600 text-white px-5 py-2.5 rounded-xl font-semibold hover:bg-brand-700 transition-colors shadow-sm shadow-brand-200">
-            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-            Selecionar arquivos
-          </span>
-          <p class="text-xs text-slate-400 mt-3">Aceita PNG, JPG, JPEG e WebP</p>
-        </div>
-
-        <!-- CONTROLES -->
-        <div id="controlsPanel" class="hidden bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-5">
-
-          <!-- FORMATO -->
-          <div>
-            <label class="text-sm font-semibold text-slate-700 mb-2.5 block">Formato de saida</label>
-            <div class="flex flex-wrap gap-2" id="formatOptions">
-              <button data-format="image/webp" class="format-btn active border-2 border-brand-600 px-4 py-2 rounded-xl text-sm font-semibold transition-all">WebP</button>
-              <button data-format="image/jpeg" class="format-btn border-2 border-slate-200 text-slate-600 bg-white px-4 py-2 rounded-xl text-sm font-semibold hover:border-slate-300 transition-all">JPEG</button>
-              <button data-format="image/png" class="format-btn border-2 border-slate-200 text-slate-600 bg-white px-4 py-2 rounded-xl text-sm font-semibold hover:border-slate-300 transition-all">PNG</button>
+      <div class="flex flex-col lg:flex-row gap-6 lg:gap-8">
+        <div class="flex-1 min-w-0 space-y-5">
+          <div id="dropZoneVid" class="drop-zone border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-8 sm:p-12 text-center cursor-pointer bg-white dark:bg-slate-900 hover:border-brand-400 transition-colors">
+            <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-brand-50 dark:bg-brand-900/30 flex items-center justify-center">
+              <svg class="w-7 h-7 text-brand-500 dark:text-brand-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
             </div>
-            <p id="formatNote" class="text-xs text-slate-400 mt-2">Compressao com perda - ajuste a qualidade abaixo.</p>
+            <p class="text-slate-700 dark:text-slate-200 font-semibold text-base mb-1">Arraste seu video aqui</p>
+            <p class="text-sm text-slate-400 dark:text-slate-500 mb-4">ou clique para selecionar do computador</p>
+            <input type="file" id="fileInputVid" accept="video/mp4,video/webm,video/quicktime" class="hidden">
+            <span class="inline-flex items-center gap-1.5 text-sm bg-brand-600 text-white px-5 py-2.5 rounded-xl font-semibold hover:bg-brand-700 transition-colors shadow-sm shadow-brand-200 dark:shadow-brand-900/30">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+              Selecionar video
+            </span>
+            <p class="text-xs text-slate-400 dark:text-slate-500 mt-3">Aceita MP4, WebM e MOV</p>
           </div>
 
-          <!-- QUALIDADE -->
-          <div id="qualitySection">
-            <div class="flex items-center justify-between mb-2">
-              <label class="text-sm font-semibold text-slate-700" for="qualityRange">Qualidade</label>
-              <span id="qualityValue" class="text-sm font-bold text-brand-600 bg-brand-50 px-2.5 py-0.5 rounded-lg">80%</span>
+          <div id="vidControls" class="hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-5 transition-colors">
+            <div>
+              <label class="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2 block">Pre-visualizacao</label>
+              <video id="vidPreview" controls class="w-full rounded-xl bg-slate-900 max-h-80"></video>
             </div>
-            <input id="qualityRange" type="range" min="10" max="100" value="80" step="1" class="w-full h-2 bg-slate-200 rounded-full appearance-none cursor-pointer accent-brand-600">
-            <div class="flex justify-between text-[11px] text-slate-400 mt-1 px-0.5">
-              <span>Arquivo menor</span>
-              <span>Melhor qualidade</span>
-            </div>
-          </div>
 
-          <!-- REDIMENSIONAMENTO -->
-          <div>
-            <div class="flex items-center justify-between mb-2">
-              <label class="text-sm font-semibold text-slate-700">Redimensionar (opcional)</label>
+            <div>
+              <label class="text-sm font-semibold text-slate-700 dark:text-slate-200 mb-2 block">Cortar trecho</label>
+              <p class="text-xs text-slate-400 dark:text-slate-500 mb-3">Defina o inicio e o fim (segundos). Total: <span id="vidDuration" class="font-semibold text-slate-600 dark:text-slate-300">0s</span></p>
+              <div class="grid grid-cols-2 gap-3">
+                <div><label class="text-xs text-slate-500 dark:text-slate-400 mb-1 block">Inicio (s)</label><input id="vidStart" type="number" min="0" step="0.1" value="0" class="w-full border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"></div>
+                <div><label class="text-xs text-slate-500 dark:text-slate-400 mb-1 block">Fim (s)</label><input id="vidEnd" type="number" min="0" step="0.1" class="w-full border border-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent"></div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between p-3 bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-100 dark:border-slate-700">
+              <div>
+                <p class="text-sm font-semibold text-slate-700 dark:text-slate-200">Remover audio</p>
+                <p class="text-xs text-slate-400 dark:text-slate-500">Retira a faixa de audio do video exportado</p>
+              </div>
               <label class="relative inline-flex items-center cursor-pointer">
-                <input type="checkbox" id="resizeToggle" class="sr-only peer">
-                <div class="w-9 h-5 bg-slate-200 peer-focus:ring-2 peer-focus:ring-brand-300 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-brand-600"></div>
+                <input type="checkbox" id="vidMute" class="sr-only peer">
+                <div class="w-9 h-5 bg-slate-300 dark:bg-slate-600 peer-focus:ring-2 peer-focus:ring-brand-300 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-brand-600"></div>
               </label>
             </div>
-            <div id="resizeFields" class="hidden mt-3">
-              <div class="grid grid-cols-2 gap-3">
-                <div>
-                  <label class="text-xs text-slate-500 mb-1 block">Largura (px)</label>
-                  <input id="resizeW" type="number" min="1" max="10000" placeholder="Ex: 1920" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent placeholder:text-slate-300">
-                </div>
-                <div>
-                  <label class="text-xs text-slate-500 mb-1 block">Altura (px)</label>
-                  <input id="resizeH" type="number" min="1" max="10000" placeholder="Ex: 1080" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent placeholder:text-slate-300">
-                </div>
-              </div>
-              <p class="text-[11px] text-slate-400 mt-2 flex items-center gap-1">
-                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                Preencha apenas uma dimensao para manter a proporcao.
-              </p>
+
+            <div class="flex flex-col sm:flex-row gap-3 pt-2">
+              <button id="vidProcess" class="flex-1 inline-flex items-center justify-center gap-2 bg-brand-600 text-white px-6 py-3 rounded-xl font-semibold text-sm hover:bg-brand-700 transition-colors shadow-sm shadow-brand-200 dark:shadow-brand-900/30 flex-shrink-0">
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+                Processar e exportar
+              </button>
+            </div>
+            <div id="vidProgressWrap" class="hidden">
+              <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mb-1"><span id="vidProgressText">Processando...</span><span id="vidProgressPct">0%</span></div>
+              <div class="w-full bg-slate-100 dark:bg-slate-700 rounded-full h-2"><div id="vidProgressBar" class="progress-bar bg-brand-500 h-2 rounded-full" style="width:0%"></div></div>
             </div>
           </div>
 
-          <!-- BOTOES -->
-          <div class="flex flex-col sm:flex-row gap-3 pt-2">
-            <button id="convertAllBtn" class="flex-1 inline-flex items-center justify-center gap-2 bg-brand-600 text-white px-6 py-3 rounded-xl font-semibold text-sm hover:bg-brand-700 transition-colors shadow-sm shadow-brand-200">
-              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-              Converter todas
-            </button>
-            <button id="downloadAllBtn" class="hidden flex-1 inline-flex items-center justify-center gap-2 bg-emerald-600 text-white px-6 py-3 rounded-xl font-semibold text-sm hover:bg-emerald-700 transition-colors shadow-sm shadow-emerald-200">
+          <div id="vidResultSection" class="hidden bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 rounded-2xl p-5">
+            <h3 class="font-semibold text-emerald-800 dark:text-emerald-300 text-sm mb-3 flex items-center gap-1.5">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              Video processado!
+            </h3>
+            <video id="vidResult" controls class="w-full rounded-xl bg-slate-900 max-h-80 mb-4"></video>
+            <button id="vidDownload" class="inline-flex items-center justify-center gap-2 bg-emerald-600 text-white px-6 py-3 rounded-xl font-semibold text-sm hover:bg-emerald-700 transition-colors shadow-sm shadow-emerald-200 dark:shadow-emerald-900/30">
               <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
-              Baixar todas (.zip)
+              Baixar video
             </button>
           </div>
-        </div>
 
-        <!-- PREVIEW -->
-        <div id="previewSection" class="hidden">
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="font-semibold text-slate-800 text-sm flex items-center gap-2">
-              <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
-              Imagens carregadas
-            </h3>
-            <span id="imageCount" class="text-xs text-slate-400 bg-slate-100 px-2 py-1 rounded-lg">0 imagens</span>
+          <div class="ad-slot">
+            <p class="ad-label">Publicidade</p>
+            <div class="ad-box py-8">Google AdSense - Banner 728x90</div>
           </div>
-          <div id="previewList" class="space-y-2.5"></div>
         </div>
 
-        <!-- RESULTADOS -->
-        <div id="resultsSection" class="hidden">
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="font-semibold text-slate-800 text-sm flex items-center gap-2">
-              <svg class="w-4 h-4 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-              Conversoes concluidas
-            </h3>
-            <span id="totalSaved" class="text-xs font-semibold text-emerald-600"></span>
+        <aside class="w-full lg:w-72 flex-shrink-0 space-y-4">
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 transition-colors">
+            <h4 class="font-semibold text-slate-800 dark:text-slate-200 text-sm mb-3">Dicas</h4>
+            <ul class="space-y-2.5 text-xs text-slate-500 dark:text-slate-400 list-disc list-inside">
+              <li>Videos longos podem demorar, pois tudo roda na sua maquina</li>
+              <li>O formato de saida e o mesmo do arquivo original</li>
+              <li>Use o player para descobrir o tempo exato do corte</li>
+            </ul>
           </div>
-          <div id="resultsList" class="space-y-2.5"></div>
-        </div>
+          <div class="ad-slot">
+            <p class="ad-label">Publicidade</p>
+            <div class="ad-box aspect-[4/5]">AdSense<br>300x250</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 transition-colors">
+            <h4 class="font-semibold text-slate-800 dark:text-slate-200 text-sm mb-3">Formatos</h4>
+            <div class="flex flex-wrap gap-1.5">
+              <span class="text-[10px] font-medium px-2 py-1 rounded-lg bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400">MP4</span>
+              <span class="text-[10px] font-medium px-2 py-1 rounded-lg bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400">WebM</span>
+              <span class="text-[10px] font-medium px-2 py-1 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">MOV</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
 
-        <!-- ADSENSE ABAIXO -->
-        <div class="border-2 border-dashed border-slate-200 rounded-2xl p-6 sm:p-8 text-center">
-          <p class="text-[11px] text-slate-300 font-medium uppercase tracking-wider mb-1">Publicidade</p>
-          <div class="bg-slate-100 rounded-xl py-8 flex items-center justify-center">
-            <span class="text-xs text-slate-400">Google AdSense - Banner 728x90</span>
+    <!-- ========== SECAO SOBRE NOS ========== -->
+    <section id="sec-sobre" class="page-section">
+      <div class="max-w-3xl mx-auto space-y-6">
+        <div class="text-center mb-8">
+          <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white mb-3 tracking-tight">Sobre Nos</h2>
+          <div class="w-20 h-1 bg-brand-500 rounded-full mx-auto"></div>
+        </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 space-y-5 transition-colors">
+          <h3 class="text-xl font-bold text-slate-900 dark:text-white">Nossa Missao</h3>
+          <p class="text-slate-600 dark:text-slate-300 leading-relaxed text-sm sm:text-base">A <strong>MediaPro Tools</strong> nasceu com um objetivo simples: dar aos criadores de conteudo e webmasters ferramentas poderosas de otimizacao de midia sem comprometer a privacidade e a seguranca dos seus dados.</p>
+          <p class="text-slate-600 dark:text-slate-300 leading-relaxed text-sm sm:text-base">Ao contrario da maioria dos servicos online, <strong>todo o processamento acontece diretamente no seu navegador</strong>. Suas imagens e videos nunca sao enviados para nossos servidores - tudo permanece na sua maquina, do inicio ao fim.</p>
+        </div>
+        <div class="grid sm:grid-cols-3 gap-4">
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 text-center card-hover transition-colors">
+            <div class="w-12 h-12 mx-auto mb-3 rounded-xl bg-brand-50 dark:bg-brand-900/30 flex items-center justify-center"><svg class="w-6 h-6 text-brand-600 dark:text-brand-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg></div>
+            <h4 class="font-semibold text-slate-800 dark:text-slate-200 text-sm mb-1">Privacidade Total</h4>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Seus arquivos nunca saem do seu dispositivo.</p>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 text-center card-hover transition-colors">
+            <div class="w-12 h-12 mx-auto mb-3 rounded-xl bg-brand-50 dark:bg-brand-900/30 flex items-center justify-center"><svg class="w-6 h-6 text-brand-600 dark:text-brand-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg></div>
+            <h4 class="font-semibold text-slate-800 dark:text-slate-200 text-sm mb-1">Alta Performance</h4>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Processamento nativo do navegador.</p>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 text-center card-hover transition-colors">
+            <div class="w-12 h-12 mx-auto mb-3 rounded-xl bg-brand-50 dark:bg-brand-900/30 flex items-center justify-center"><svg class="w-6 h-6 text-brand-600 dark:text-brand-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg></div>
+            <h4 class="font-semibold text-slate-800 dark:text-slate-200 text-sm mb-1">Gratuito</h4>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Sem contas, sem assinaturas.</p>
           </div>
         </div>
       </div>
+    </section>
 
-      <!-- SIDEBAR -->
-      <aside class="w-full lg:w-72 flex-shrink-0 space-y-4">
-        <div class="bg-white rounded-2xl border border-slate-200 p-5">
-          <h4 class="font-semibold text-slate-800 text-sm mb-3 flex items-center gap-1.5">
-            <svg class="w-4 h-4 text-brand-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-            Como funciona
-          </h4>
-          <ol class="space-y-3">
-            <li class="flex items-start gap-2.5 text-xs text-slate-500">
-              <span class="w-5 h-5 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center text-[10px] font-bold flex-shrink-0 mt-0.5">1</span>
-              Arraste ou selecione suas imagens
-            </li>
-            <li class="flex items-start gap-2.5 text-xs text-slate-500">
-              <span class="w-5 h-5 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center text-[10px] font-bold flex-shrink-0 mt-0.5">2</span>
-              Escolha o formato e ajuste a qualidade
-            </li>
-            <li class="flex items-start gap-2.5 text-xs text-slate-500">
-              <span class="w-5 h-5 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center text-[10px] font-bold flex-shrink-0 mt-0.5">3</span>
-              Opcionalmente redimensione
-            </li>
-            <li class="flex items-start gap-2.5 text-xs text-slate-500">
-              <span class="w-5 h-5 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center text-[10px] font-bold flex-shrink-0 mt-0.5">4</span>
-              Converta e baixe seus arquivos otimizados
-            </li>
-          </ol>
+    <!-- ========== SECAO FAQ ========== -->
+    <section id="sec-faq" class="page-section">
+      <div class="max-w-3xl mx-auto space-y-6">
+        <div class="text-center mb-8">
+          <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white mb-3 tracking-tight">Perguntas Frequentes (FAQ)</h2>
+          <div class="w-20 h-1 bg-brand-500 rounded-full mx-auto"></div>
         </div>
-        <div class="bg-white rounded-2xl border border-slate-200 p-5">
-          <h4 class="font-semibold text-slate-800 text-sm mb-3 flex items-center gap-1.5">
-            <svg class="w-4 h-4 text-brand-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
-            Estatisticas
-          </h4>
-          <div class="space-y-2.5">
-            <div class="flex justify-between items-center">
-              <span class="text-xs text-slate-500">Convertidas</span>
-              <span class="text-sm font-bold text-slate-800" id="statCount">0</span>
-            </div>
-            <div class="flex justify-between items-center">
-              <span class="text-xs text-slate-500">Original</span>
-              <span class="text-sm font-semibold text-slate-600" id="statOriginal">0 B</span>
-            </div>
-            <div class="flex justify-between items-center">
-              <span class="text-xs text-slate-500">Final</span>
-              <span class="text-sm font-semibold text-slate-600" id="statFinal">0 B</span>
-            </div>
-            <div class="border-t border-slate-100 pt-2.5 flex justify-between items-center">
-              <span class="text-xs font-medium text-slate-600">Economia</span>
-              <span class="text-sm font-bold text-emerald-600" id="statSaved">0 B</span>
-            </div>
-          </div>
+        <div class="space-y-3">
+          <details class="faq-item bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 transition-colors">
+            <summary class="flex justify-between items-center gap-3">
+              <span class="font-semibold text-slate-800 dark:text-slate-200 text-sm">Meus arquivos ficam seguros no MediaPro Tools?</span>
+              <span class="faq-icon text-brand-500 text-xl leading-none flex-shrink-0">+</span>
+            </summary>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">Sim, completamente. Todo o processamento acontece 100% no seu navegador. Suas imagens e videos nunca sao enviados, armazenados ou acessados por nossos servidores. Eles permanecem no seu dispositivo do inicio ao fim.</p>
+          </details>
+
+          <details class="faq-item bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 transition-colors">
+            <summary class="flex justify-between items-center gap-3">
+              <span class="font-semibold text-slate-800 dark:text-slate-200 text-sm">Qual e o limite de tamanho dos arquivos?</span>
+              <span class="faq-icon text-brand-500 text-xl leading-none flex-shrink-0">+</span>
+            </summary>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">Nao ha limite especifico de tamanho imposto pela ferramenta. O unico fator limitante e a capacidade de processamento e memoria do seu proprio computador e navegador. Quanto mais potente seu dispositivo, maiores os arquivos que podes processar.</p>
+          </details>
+
+          <details class="faq-item bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 transition-colors">
+            <summary class="flex justify-between items-center gap-3">
+              <span class="font-semibold text-slate-800 dark:text-slate-200 text-sm">Quais formatos de imagem sao suportados?</span>
+              <span class="faq-icon text-brand-500 text-xl leading-none flex-shrink-0">+</span>
+            </summary>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">Suportamos upload de imagens em PNG, JPG, JPEG e WebP, e conversao entre os formatos WebP, JPEG e PNG. Voce tambem pode redimensionar e ajustar a qualidade de compressao.</p>
+          </details>
+
+          <details class="faq-item bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 transition-colors">
+            <summary class="flex justify-between items-center gap-3">
+              <span class="font-semibold text-slate-800 dark:text-slate-200 text-sm">O editor de video precisa de internet?</span>
+              <span class="faq-icon text-brand-500 text-xl leading-none flex-shrink-0">+</span>
+            </summary>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">Nao. O corte e a remocao de audio acontecem localmente no navegador, sem conexao com servidores. A internet so e necessaria para carregar a pagina inicialmente (CDN do Tailwind e JSZip).</p>
+          </details>
+
+          <details class="faq-item bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 transition-colors">
+            <summary class="flex justify-between items-center gap-3">
+              <span class="font-semibold text-slate-800 dark:text-slate-200 text-sm">Preciso criar uma conta para usar?</span>
+              <span class="faq-icon text-brand-500 text-xl leading-none flex-shrink-0">+</span>
+            </summary>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">Nao. O MediaPro Tools e totalmente gratuito e nao exige cadastro, conta ou instalacao. Basta abrir o site no seu navegador e comecar a usar.</p>
+          </details>
+
+          <details class="faq-item bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 transition-colors">
+            <summary class="flex justify-between items-center gap-3">
+              <span class="font-semibold text-slate-800 dark:text-slate-200 text-sm">Em quais dispositivos funciona?</span>
+              <span class="faq-icon text-brand-500 text-xl leading-none flex-shrink-0">+</span>
+            </summary>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-3 leading-relaxed">Funciona em qualquer navegador moderno, incluindo Chrome, Firefox, Edge e Safari, em computadores, tablets e celulares. O design e totalmente responsivo.</p>
+          </details>
         </div>
-        <div class="border-2 border-dashed border-slate-200 rounded-2xl p-5 text-center">
-          <p class="text-[10px] text-slate-300 font-medium uppercase tracking-wider mb-2">Publicidade</p>
-          <div class="bg-slate-100 rounded-xl aspect-[4/5] flex items-center justify-center">
-            <span class="text-xs text-slate-400">AdSense<br>300x250</span>
-          </div>
+      </div>
+    </section>
+
+    <!-- ========== SECAO PRIVACIDADE ========== -->
+    <section id="sec-privacidade" class="page-section">
+      <div class="max-w-3xl mx-auto space-y-6">
+        <div class="text-center mb-8">
+          <h2 class="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white mb-3 tracking-tight">Politica de Privacidade</h2>
+          <div class="w-20 h-1 bg-brand-500 rounded-full mx-auto"></div>
+          <p class="text-xs text-slate-400 dark:text-slate-500 mt-3">Ultima atualizacao: <span id="privacyDate"></span></p>
         </div>
-        <div class="bg-white rounded-2xl border border-slate-200 p-5">
-          <h4 class="font-semibold text-slate-800 text-sm mb-3">Formatos</h4>
-          <div class="flex flex-wrap gap-1.5">
-            <span class="text-[10px] font-medium px-2 py-1 rounded-lg bg-blue-50 text-blue-600">PNG</span>
-            <span class="text-[10px] font-medium px-2 py-1 rounded-lg bg-orange-50 text-orange-600">JPEG</span>
-            <span class="text-[10px] font-medium px-2 py-1 rounded-lg bg-purple-50 text-purple-600">WebP</span>
-          </div>
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 space-y-6 transition-colors">
+          <div><h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">1. Introducao</h3><p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed">A MediaPro Tools ("nos", "nossa") respeita a privacidade dos usuarios ("voce"). Esta Politica de Privacidade descreve como coletamos, usamos e protegemos as informacoes quando voce utiliza nossa plataforma.</p></div>
+          <div><h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">2. Processamento Local de Dados</h3><p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed">Um ponto fundamental: <strong>todos os arquivos sao processados inteiramente no seu navegador</strong>. Suas imagens e videos <strong>nao sao transferidos, armazenados ou acessados por nossos servidores</strong>. Nao temos acesso ao seu conteudo de midia.</p></div>
+          <div><h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">3. Uso de Cookies e Rastreamento</h3><p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed mb-3">Nosso site utiliza cookies e tecnologias similares para operar o servico, analisar o trafego e, em algumas ocasioes, exibir anuncios por meio de parceiros como o Google AdSense.</p><ul class="list-disc list-inside text-slate-600 dark:text-slate-300 text-sm space-y-2"><li><strong>Cookies essenciais:</strong> necessarios para o funcionamento basico.</li><li><strong>Cookies de desempenho:</strong> entendem como os visitantes usam o site.</li><li><strong>Cookies de publicidade:</strong> utilizados por terceiros para anuncios relevantes.</li></ul></div>
+          <div><h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">4. Publicidade (Google AdSense)</h3><p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed">Utilizamos o Google AdSense para exibir anuncios. O Google pode usar cookies para veicular anuncios com base em visitas anteriores. Os usuarios podem desativar o uso do cookie DART acessando a politica da rede de conteudo e anuncios do Google e gerenciar preferencias de cookies nas configuracoes do navegador.</p></div>
+          <div><h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">5. Seguranca da Informacao</h3><p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed">Como nao recebemos seus arquivos, a principal medida de seguranca e o processamento local. Adotamos medidas adequadas para proteger informacoes via cookies e analitica e incentivamos o uso de navegadores atualizados.</p></div>
+          <div><h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">6. Consentimento</h3><p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed">Ao utilizar nosso site, voce consente com esta Politica de Privacidade. Se nao concordar, solicitamos que nao utilize nossos servicos.</p></div>
+          <div><h3 class="text-lg font-bold text-slate-900 dark:text-white mb-2">7. Contato</h3><p class="text-slate-600 dark:text-slate-300 text-sm leading-relaxed">Se tiver duvidas sobre esta Politica ou sobre o tratamento de suas informacoes, entre em contato conosco atraves dos canais disponiveis em nosso site.</p></div>
         </div>
-      </aside>
-    </div>
+      </div>
+    </section>
   </main>
 
-  <!-- FOOTER -->
-  <footer class="bg-white border-t border-slate-200 py-5 mt-auto">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
-      <p>Conversor & Otimizador de Imagens Pro - Nenhuma imagem sai do seu navegador.</p>
-      <p class="flex items-center gap-1.5">
-        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
-        Processamento 100% local
-      </p>
+  <!-- ===================== FOOTER ===================== -->
+  <footer class="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 py-6 mt-auto transition-colors duration-300">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400 dark:text-slate-500">
+      <p>&copy; <span id="year"></span> MediaPro Tools. Todos os direitos reservados.</p>
+      <div class="flex items-center gap-4 flex-wrap justify-center">
+        <button class="ftab hover:text-brand-600 dark:hover:text-brand-400 transition-colors font-medium" data-section="sobre">Sobre Nos</button>
+        <button class="ftab hover:text-brand-600 dark:hover:text-brand-400 transition-colors font-medium" data-section="faq">FAQ</button>
+        <button class="ftab hover:text-brand-600 dark:hover:text-brand-400 transition-colors font-medium" data-section="privacidade">Politica de Privacidade</button>
+        <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>100% local</span>
+      </div>
     </div>
   </footer>
 
-  <!-- JSZip -->
+  <!-- JSZip CDN -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
-  <!-- LOGICA -->
   <script>
     (function() {
       'use strict';
 
-      var dropZone = document.getElementById('dropZone');
-      var fileInput = document.getElementById('fileInput');
-      var controlsPanel = document.getElementById('controlsPanel');
-      var formatNote = document.getElementById('formatNote');
-      var qualityRange = document.getElementById('qualityRange');
-      var qualityValueEl = document.getElementById('qualityValue');
-      var qualitySection = document.getElementById('qualitySection');
-      var resizeToggle = document.getElementById('resizeToggle');
-      var resizeFields = document.getElementById('resizeFields');
-      var resizeW = document.getElementById('resizeW');
-      var resizeH = document.getElementById('resizeH');
-      var convertAllBtn = document.getElementById('convertAllBtn');
-      var downloadAllBtn = document.getElementById('downloadAllBtn');
-      var clearAllBtn = document.getElementById('clearAllBtn');
-      var previewSection = document.getElementById('previewSection');
-      var previewList = document.getElementById('previewList');
-      var imageCountEl = document.getElementById('imageCount');
-      var resultsSection = document.getElementById('resultsSection');
-      var resultsList = document.getElementById('resultsList');
-      var totalSavedEl = document.getElementById('totalSaved');
-      var statCount = document.getElementById('statCount');
-      var statOriginal = document.getElementById('statOriginal');
-      var statFinal = document.getElementById('statFinal');
-      var statSaved = document.getElementById('statSaved');
-      var formatBtns = document.querySelectorAll('.format-btn');
+      /* ============ DARK / LIGHT MODE ============ */
+      var themeToggle = document.getElementById('themeToggle');
+      var iconSun = document.getElementById('iconSun');
+      var iconMoon = document.getElementById('iconMoon');
 
-      var FORMAT_EXT = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' };
-      var LOSSY_FORMATS = ['image/webp', 'image/jpeg'];
-      var selectedFormat = 'image/webp';
-      var pendingFiles = [];
-      var convertedResults = [];
-      var totalOrigBytes = 0;
-      var totalConvBytes = 0;
-
-      /* ---- Format selector ---- */
-      formatBtns.forEach(function(btn) {
-        btn.addEventListener('click', function() {
-          formatBtns.forEach(function(b) {
-            b.classList.remove('active');
-            b.classList.add('border-slate-200', 'text-slate-600');
-            b.classList.remove('border-brand-600');
-          });
-          btn.classList.add('active');
-          btn.classList.remove('border-slate-200', 'text-slate-600');
-          btn.classList.add('border-brand-600');
-          selectedFormat = btn.getAttribute('data-format');
-          var isLossy = LOSSY_FORMATS.indexOf(selectedFormat) !== -1;
-          qualitySection.style.display = isLossy ? '' : 'none';
-          formatNote.textContent = isLossy
-            ? 'Compressao com perda - ajuste a qualidade abaixo.'
-            : 'Compressao sem perda - qualidade maxima.';
-        });
-      });
-
-      /* ---- Quality slider ---- */
-      qualityRange.addEventListener('input', function() {
-        qualityValueEl.textContent = qualityRange.value + '%';
-      });
-
-      /* ---- Resize toggle ---- */
-      resizeToggle.addEventListener('change', function() {
-        resizeFields.classList.toggle('hidden', !resizeToggle.checked);
-      });
-
-      /* ---- Drop zone ---- */
-      dropZone.addEventListener('click', function() { fileInput.click(); });
-      dropZone.addEventListener('dragover', function(e) { e.preventDefault(); e.stopPropagation(); dropZone.classList.add('drag-over'); });
-      dropZone.addEventListener('dragleave', function(e) { e.preventDefault(); e.stopPropagation(); dropZone.classList.remove('drag-over'); });
-      dropZone.addEventListener('drop', function(e) {
-        e.preventDefault();
-        e.stopPropagation();
-        dropZone.classList.remove('drag-over');
-        addFiles(e.dataTransfer.files);
-      });
-      fileInput.addEventListener('change', function() { addFiles(fileInput.files); });
-
-      /* ---- Add files ---- */
-      function addFiles(fileList) {
-        var validTypes = ['image/png', 'image/jpeg', 'image/webp'];
-        var added = 0;
-        Array.from(fileList).forEach(function(file) {
-          if (validTypes.indexOf(file.type) === -1) return;
-          pendingFiles.push({ file: file, id: Date.now() + '_' + Math.random().toString(36).slice(2, 7) });
-          added++;
-        });
-        if (added > 0) {
-          renderPreview();
-          controlsPanel.classList.remove('hidden');
-          clearAllBtn.classList.remove('hidden');
+      function applyTheme(theme) {
+        var root = document.documentElement;
+        if (theme === 'dark') {
+          root.classList.add('dark');
+          root.classList.remove('light');
+          iconSun.classList.remove('hidden');
+          iconMoon.classList.add('hidden');
+        } else {
+          root.classList.remove('dark');
+          root.classList.add('light');
+          iconSun.classList.add('hidden');
+          iconMoon.classList.remove('hidden');
         }
-        fileInput.value = '';
+        try { localStorage.setItem('mpt-theme', theme); } catch (e) {}
       }
 
-      /* ---- Render preview ---- */
-      function renderPreview() {
-        previewSection.classList.remove('hidden');
-        imageCountEl.textContent = pendingFiles.length + ' imagem' + (pendingFiles.length !== 1 ? 's' : '');
-        previewList.innerHTML = '';
-        pendingFiles.forEach(function(item, idx) {
-          var card = document.createElement('div');
-          card.className = 'bg-white rounded-xl border border-slate-200 p-3 flex items-center gap-3 card-image fade-in';
-          var thumbUrl = URL.createObjectURL(item.file);
-          var ext = item.file.type.split('/')[1].toUpperCase();
-          card.innerHTML =
-            '<img src="' + thumbUrl + '" alt="" class="w-14 h-14 object-cover rounded-lg bg-slate-100 flex-shrink-0" onerror="this.style.display=\'none\'">' +
-            '<div class="flex-1 min-w-0">' +
-              '<div class="flex items-center gap-2">' +
-                '<p class="text-sm font-medium text-slate-800 truncate">' + escapeHtml(item.file.name) + '</p>' +
-                '<span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">' + ext + '</span>' +
-              '</div>' +
-              '<p class="text-xs text-slate-400 mt-0.5">' + formatBytes(item.file.size) + '</p>' +
-            '</div>' +
-            '<button class="convert-single-btn text-xs bg-brand-50 text-brand-600 px-3 py-1.5 rounded-lg font-semibold hover:bg-brand-100 transition-colors flex-shrink-0 border-0 cursor-pointer" data-idx="' + idx + '">Converter</button>';
-          previewList.appendChild(card);
-        });
+      try {
+        var saved = localStorage.getItem('mpt-theme');
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        applyTheme(saved || (prefersDark ? 'dark' : 'light'));
+      } catch (e) { applyTheme('light'); }
 
-        var singleBtns = previewList.querySelectorAll('.convert-single-btn');
-        singleBtns.forEach(function(btn) {
-          btn.addEventListener('click', function(e) {
-            e.stopPropagation();
-            var idx = parseInt(this.getAttribute('data-idx'), 10);
-            convertSingle(idx);
-          });
-        });
-      }
-
-      /* ---- Convert single ---- */
-      function convertSingle(idx) {
-        var item = pendingFiles[idx];
-        if (!item) return;
-        var quality = parseInt(qualityRange.value, 10) / 100;
-        var tW = resizeToggle.checked && resizeW.value ? parseInt(resizeW.value, 10) : 0;
-        var tH = resizeToggle.checked && resizeH.value ? parseInt(resizeH.value, 10) : 0;
-
-        processFile(item.file, quality, selectedFormat, tW, tH, function(err, result) {
-          if (err || !result) {
-            showToast('Erro ao converter: ' + (err || 'desconhecido'), 'error');
-            return;
-          }
-          addResult(item.file, result);
-          pendingFiles.splice(idx, 1);
-          renderPreview();
-          if (pendingFiles.length === 0) previewSection.classList.add('hidden');
-          imageCountEl.textContent = pendingFiles.length + ' imagem' + (pendingFiles.length !== 1 ? 's' : '');
-        });
-      }
-
-      /* ---- Convert all ---- */
-      convertAllBtn.addEventListener('click', function() {
-        if (pendingFiles.length === 0) return;
-        var origHTML = convertAllBtn.innerHTML;
-        convertAllBtn.disabled = true;
-        convertAllBtn.innerHTML = '<svg class="w-4 h-4 spinner" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg> Convertendo...';
-
-        var quality = parseInt(qualityRange.value, 10) / 100;
-        var tW = resizeToggle.checked && resizeW.value ? parseInt(resizeW.value, 10) : 0;
-        var tH = resizeToggle.checked && resizeH.value ? parseInt(resizeH.value, 10) : 0;
-        var files = pendingFiles.slice();
-        pendingFiles = [];
-        var idx = 0;
-
-        function next() {
-          if (idx >= files.length) {
-            convertAllBtn.disabled = false;
-            convertAllBtn.innerHTML = origHTML;
-            renderPreview();
-            previewSection.classList.add('hidden');
-            imageCountEl.textContent = '0 imagens';
-            return;
-          }
-          var item = files[idx];
-          processFile(item.file, quality, selectedFormat, tW, tH, function(err, result) {
-            if (!err && result) addResult(item.file, result);
-            idx++;
-            next();
-          });
-        }
-        next();
+      themeToggle.addEventListener('click', function() {
+        var isDark = document.documentElement.classList.contains('dark');
+        applyTheme(isDark ? 'light' : 'dark');
       });
 
-      /* ---- Process file via Canvas ---- */
-      function processFile(file, quality, targetMime, targetW, targetH, callback) {
-        var reader = new FileReader();
-        reader.onerror = function() { callback('Falha ao ler arquivo'); };
-        reader.onload = function(e) {
-          var img = new Image();
-          img.onerror = function() { callback('Falha ao carregar imagem no Canvas'); };
-          img.onload = function() {
-            var w = img.naturalWidth;
-            var h = img.naturalHeight;
+      /* ============ NAVEGACAO POR ABAS ============ */
+      var tabBtns = document.querySelectorAll('.tab-btn');
+      var ftabs = document.querySelectorAll('.ftab');
 
-            if (targetW > 0 && targetH > 0) {
-              var ratio = Math.min(targetW / w, targetH / h);
-              if (ratio < 1) { w = Math.round(w * ratio); h = Math.round(h * ratio); }
-            } else if (targetW > 0 && targetW < w) {
-              h = Math.round(h * (targetW / w));
-              w = targetW;
-            } else if (targetH > 0 && targetH < h) {
-              w = Math.round(w * (targetH / h));
-              h = targetH;
-            }
-
-            var canvas = document.createElement('canvas');
-            canvas.width = w;
-            canvas.height = h;
-            var ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, w, h);
-
-            var ext = FORMAT_EXT[targetMime];
-            var newName = file.name.replace(/\.[^.]+$/, '') + '.' + ext;
-
-            try {
-              var qualityArg = undefined;
-              if (LOSSY_FORMATS.indexOf(targetMime) !== -1) qualityArg = quality;
-
-              canvas.toBlob(function(blob) {
-                if (!blob) {
-                  callback('Navegador nao suporta este formato');
-                  return;
-                }
-                callback(null, {
-                  blob: blob,
-                  name: newName,
-                  type: targetMime,
-                  origW: img.naturalWidth,
-                  origH: img.naturalHeight,
-                  newW: w,
-                  newH: h
-                });
-              }, targetMime, qualityArg);
-            } catch(ex) {
-              callback('Excecao na conversao: ' + ex.message);
-            }
-          };
-          img.src = e.target.result;
-        };
-        reader.readAsDataURL(file);
+      function switchSection(name) {
+        var sections = document.querySelectorAll('.page-section');
+        sections.forEach(function(s) {
+          s.classList.remove('active');
+          if (s.id === 'sec-' + name) s.classList.add('active');
+        });
+        tabBtns.forEach(function(b) {
+          var bar = name === b.getAttribute('data-section');
+          b.classList.toggle('active', bar);
+          b.classList.toggle('font-semibold', bar);
+          b.classList.toggle('font-medium', !bar);
+          if (bar) { b.classList.add('text-brand-600', 'dark:text-brand-400'); b.classList.remove('text-slate-500', 'dark:text-slate-400'); }
+          else { b.classList.remove('text-brand-600', 'dark:text-brand-400'); b.classList.add('text-slate-500', 'dark:text-slate-400'); }
+        });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
       }
 
-      /* ---- Add result card ---- */
-      function addResult(original, result) {
-        totalOrigBytes += original.size;
-        totalConvBytes += result.blob.size;
-        convertedResults.push(result);
+      tabBtns.forEach(function(b) { b.addEventListener('click', function() { switchSection(this.getAttribute('data-section')); }); });
+      ftabs.forEach(function(b) { b.addEventListener('click', function() { switchSection(this.getAttribute('data-section')); }); });
 
-        var savingsPct = ((1 - result.blob.size / original.size) * 100).toFixed(1);
-        var savingsClass = parseFloat(savingsPct) >= 0 ? 'text-emerald-600' : 'text-red-500';
-        var savingsSign = parseFloat(savingsPct) >= 0 ? '-' : '+';
-        var barWidth = Math.max(5, Math.min(100, Math.abs(parseFloat(savingsPct))));
-        var barColor = parseFloat(savingsPct) >= 0 ? 'bg-emerald-500' : 'bg-red-400';
-        var thumbUrl = URL.createObjectURL(result.blob);
-        var fmtLabel = FORMAT_EXT[result.type] ? FORMAT_EXT[result.type].toUpperCase() : result.type;
+      document.getElementById('year').textContent = new Date().getFullYear();
+      document.getElementById('privacyDate').textContent = new Date().toLocaleDateString('pt-BR');
 
-        var card = document.createElement('div');
-        card.className = 'bg-white rounded-xl border border-slate-200 p-3 sm:p-4 flex items-center gap-3 sm:gap-4 card-image fade-in';
-        card.innerHTML =
-          '<img src="' + thumbUrl + '" alt="" class="w-14 h-14 sm:w-16 sm:h-16 object-cover rounded-lg bg-slate-100 flex-shrink-0">' +
-          '<div class="flex-1 min-w-0">' +
-            '<div class="flex items-center gap-2 flex-wrap">' +
-              '<p class="text-sm font-medium text-slate-800 truncate">' + escapeHtml(original.name) + '</p>' +
-              '<span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-brand-50 text-brand-600">' + fmtLabel + '</span>' +
-            '</div>' +
-            '<p class="text-xs text-slate-400 mt-0.5">' +
-              formatBytes(original.size) + ' &rarr; ' + formatBytes(result.blob.size) +
-              ' <span class="' + savingsClass + ' font-bold ml-1">(' + savingsSign + Math.abs(savingsPct) + '%)</span>' +
-            '</p>' +
-            '<p class="text-[11px] text-slate-400 mt-0.5">' + result.origW + 'x' + result.origH + ' &rarr; ' + result.newW + 'x' + result.newH + ' px</p>' +
-            '<div class="w-full bg-slate-100 rounded-full h-1.5 mt-2"><div class="progress-bar ' + barColor + ' h-1.5 rounded-full" style="width:' + barWidth + '%"></div></div>' +
-          '</div>' +
-          '<div class="flex flex-col gap-1.5 flex-shrink-0">' +
-            '<button class="dl-btn bg-brand-600 text-white px-3 py-2 rounded-lg text-xs font-semibold hover:bg-brand-700 transition-colors flex items-center gap-1 cursor-pointer border-0">' +
-              '<svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>Baixar</button>' +
-          '</div>';
-        resultsList.prepend(card);
-
-        card.querySelector('.dl-btn').addEventListener('click', function() {
-          downloadBlob(result.blob, result.name);
-        });
-
-        resultsSection.classList.remove('hidden');
-        downloadAllBtn.classList.remove('hidden');
-        clearAllBtn.classList.remove('hidden');
-        updateStats();
+      /* ============ UTILS ============ */
+      function formatBytes(bytes) {
+        if (!bytes) return '0 B';
+        var k = 1024;
+        var sizes = ['B', 'KB', 'MB', 'GB'];
+        var i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
       }
-
-      /* ---- Download all as zip ---- */
-      downloadAllBtn.addEventListener('click', function() {
-        if (convertedResults.length === 0) return;
-        if (convertedResults.length === 1) {
-          downloadBlob(convertedResults[0].blob, convertedResults[0].name);
-          return;
-        }
-        var zip = new JSZip();
-        convertedResults.forEach(function(r) { zip.file(r.name, r.blob); });
-        zip.generateAsync({ type: 'blob' }).then(function(blob) {
-          downloadBlob(blob, 'imagens-convertidas.zip');
-        });
-      });
-
-      /* ---- Clear all ---- */
-      clearAllBtn.addEventListener('click', function() {
-        pendingFiles = [];
-        convertedResults = [];
-        totalOrigBytes = 0;
-        totalConvBytes = 0;
-        previewList.innerHTML = '';
-        resultsList.innerHTML = '';
-        previewSection.classList.add('hidden');
-        resultsSection.classList.add('hidden');
-        controlsPanel.classList.add('hidden');
-        downloadAllBtn.classList.add('hidden');
-        clearAllBtn.classList.add('hidden');
-        updateStats();
-      });
-
-      /* ---- Toast ---- */
+      function escapeHtml(str) {
+        var div = document.createElement('div');
+        div.appendChild(document.createTextNode(str));
+        return div.innerHTML;
+      }
       function showToast(msg, type) {
         var toast = document.createElement('div');
-        toast.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl text-sm font-medium shadow-xl fade-in ' + (type === 'error' ? 'bg-red-500 text-white' : 'bg-slate-900 text-white');
+        toast.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl text-sm font-medium shadow-xl fade-in ' + (type === 'error' ? 'bg-red-500 text-white' : 'bg-slate-900 text-white dark:bg-slate-700');
         toast.textContent = msg;
         document.body.appendChild(toast);
-        setTimeout(function() {
-          toast.style.opacity = '0';
-          toast.style.transition = 'opacity .3s';
-          setTimeout(function() { toast.remove(); }, 300);
-        }, 3000);
+        setTimeout(function() { toast.style.opacity = '0'; toast.style.transition = 'opacity .3s'; setTimeout(function() { toast.remove(); }, 300); }, 3000);
       }
-
-      /* ---- Download blob ---- */
       function downloadBlob(blob, name) {
         var a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
@@ -629,33 +581,352 @@
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-        setTimeout(function() { URL.revokeObjectURL(a.href); }, 200);
+        setTimeout(function() { URL.revokeObjectURL(a.href); }, 300);
       }
 
-      /* ---- Update stats ---- */
-      function updateStats() {
-        statCount.textContent = convertedResults.length;
-        statOriginal.textContent = formatBytes(totalOrigBytes);
-        statFinal.textContent = formatBytes(totalConvBytes);
-        var saved = totalOrigBytes - totalConvBytes;
-        var pct = totalOrigBytes > 0 ? ((saved / totalOrigBytes) * 100).toFixed(1) : '0.0';
-        statSaved.textContent = formatBytes(Math.abs(saved)) + (saved < 0 ? ' (maior)' : '');
-        totalSavedEl.textContent = convertedResults.length > 0 ? 'Economia: ' + pct + '%' : '';
+      /* ============================================================
+         IMAGEM
+      ============================================================ */
+      var dropZoneImg = document.getElementById('dropZoneImg');
+      var fileInputImg = document.getElementById('fileInputImg');
+      var imgControls = document.getElementById('imgControls');
+      var imgPending = [];
+      var imgResults = [];
+      var imgOrigBytes = 0;
+      var imgConvBytes = 0;
+      var IMG_EXT = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' };
+      var IMG_LOSSY = ['image/webp', 'image/jpeg'];
+      var imgSelFormat = 'image/webp';
+
+      var imgFmtBtns = document.querySelectorAll('.fmt-img');
+      imgFmtBtns.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          imgFmtBtns.forEach(function(b) { b.className = 'fmt-img bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 px-4 py-2 rounded-xl text-sm font-semibold hover:border-slate-300 transition-all'; });
+          btn.className = 'fmt-img active bg-brand-600 text-white px-4 py-2 rounded-xl text-sm font-semibold transition-all';
+          imgSelFormat = btn.getAttribute('data-format');
+          var lossy = IMG_LOSSY.indexOf(imgSelFormat) !== -1;
+          document.getElementById('imgQualitySection').style.display = lossy ? '' : 'none';
+          document.getElementById('imgFormatNote').textContent = lossy ? 'Compressao com perda - ajuste a qualidade abaixo.' : 'Compressao sem perda - qualidade maxima.';
+        });
+      });
+
+      document.getElementById('imgQualityRange').addEventListener('input', function() { document.getElementById('imgQualityValue').textContent = this.value + '%'; });
+
+      var imgResizeToggle = document.getElementById('imgResizeToggle');
+      imgResizeToggle.addEventListener('change', function() { document.getElementById('imgResizeFields').classList.toggle('hidden', !imgResizeToggle.checked); });
+
+      dropZoneImg.addEventListener('click', function() { fileInputImg.click(); });
+      dropZoneImg.addEventListener('dragover', function(e) { e.preventDefault(); e.stopPropagation(); dropZoneImg.classList.add('drag-over'); });
+      dropZoneImg.addEventListener('dragleave', function(e) { e.preventDefault(); e.stopPropagation(); dropZoneImg.classList.remove('drag-over'); });
+      dropZoneImg.addEventListener('drop', function(e) {
+        e.preventDefault(); e.stopPropagation();
+        dropZoneImg.classList.remove('drag-over');
+        addImgFiles(e.dataTransfer.files);
+      });
+      fileInputImg.addEventListener('change', function() { addImgFiles(fileInputImg.files); });
+
+      function addImgFiles(list) {
+        var valid = ['image/png', 'image/jpeg', 'image/webp'];
+        var added = 0;
+        Array.from(list).forEach(function(f) {
+          if (valid.indexOf(f.type) === -1) return;
+          imgPending.push({ file: f });
+          added++;
+        });
+        if (added > 0) { renderImgPreview(); imgControls.classList.remove('hidden'); }
+        fileInputImg.value = '';
       }
 
-      /* ---- Utils ---- */
-      function formatBytes(bytes) {
-        if (bytes === 0) return '0 B';
-        var k = 1024;
-        var sizes = ['B', 'KB', 'MB', 'GB'];
-        var i = Math.floor(Math.log(bytes) / Math.log(k));
-        return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+      function renderImgPreview() {
+        var sec = document.getElementById('imgPreviewSection');
+        var list = document.getElementById('imgPreviewList');
+        var count = document.getElementById('imgCount');
+        sec.classList.remove('hidden');
+        count.textContent = imgPending.length + ' imagem' + (imgPending.length !== 1 ? 's' : '');
+        list.innerHTML = '';
+        imgPending.forEach(function(item, idx) {
+          var card = document.createElement('div');
+          card.className = 'bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-3 flex items-center gap-3 card-hover fade-in transition-colors';
+          var url = URL.createObjectURL(item.file);
+          var ext = item.file.type.split('/')[1].toUpperCase();
+          card.innerHTML =
+            '<img src="' + url + '" class="w-14 h-14 object-cover rounded-lg bg-slate-100 dark:bg-slate-800 flex-shrink-0">' +
+            '<div class="flex-1 min-w-0"><p class="text-sm font-medium text-slate-800 dark:text-slate-200 truncate">' + escapeHtml(item.file.name) + '</p><p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">' + formatBytes(item.file.size) + ' <span class="text-[10px] font-bold uppercase px-1 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">' + ext + '</span></p></div>' +
+            '<button class="img-single bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-brand-100 dark:hover:bg-brand-900/50 transition-colors flex-shrink-0 border-0 cursor-pointer" data-idx="' + idx + '">Converter</button>';
+          list.appendChild(card);
+        });
+        list.querySelectorAll('.img-single').forEach(function(b) { b.addEventListener('click', function(e) { e.stopPropagation(); convertImg(parseInt(this.getAttribute('data-idx'), 10)); }); });
       }
 
-      function escapeHtml(str) {
-        var div = document.createElement('div');
-        div.appendChild(document.createTextNode(str));
-        return div.innerHTML;
+      function convertImg(idx) {
+        var item = imgPending[idx];
+        if (!item) return;
+        var q = parseInt(document.getElementById('imgQualityRange').value, 10) / 100;
+        var w = imgResizeToggle.checked && document.getElementById('imgResizeW').value ? parseInt(document.getElementById('imgResizeW').value, 10) : 0;
+        var h = imgResizeToggle.checked && document.getElementById('imgResizeH').value ? parseInt(document.getElementById('imgResizeH').value, 10) : 0;
+        processImg(item.file, q, imgSelFormat, w, h, function(err, res) {
+          if (err || !res) { showToast('Erro: ' + (err || 'desconhecido'), 'error'); return; }
+          addImgResult(item.file, res);
+          imgPending.splice(idx, 1);
+          renderImgPreview();
+          if (imgPending.length === 0) document.getElementById('imgPreviewSection').classList.add('hidden');
+        });
+      }
+
+      document.getElementById('imgConvertAll').addEventListener('click', function() {
+        if (imgPending.length === 0) return;
+        var btn = this;
+        var original = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<svg class="w-4 h-4 spinner" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg> Convertendo...';
+        var q = parseInt(document.getElementById('imgQualityRange').value, 10) / 100;
+        var w = imgResizeToggle.checked && document.getElementById('imgResizeW').value ? parseInt(document.getElementById('imgResizeW').value, 10) : 0;
+        var h = imgResizeToggle.checked && document.getElementById('imgResizeH').value ? parseInt(document.getElementById('imgResizeH').value, 10) : 0;
+        var files = imgPending.slice();
+        imgPending = [];
+        var idx = 0;
+        function next() {
+          if (idx >= files.length) {
+            btn.disabled = false;
+            btn.innerHTML = original;
+            renderImgPreview();
+            document.getElementById('imgPreviewSection').classList.add('hidden');
+            // show zip button now that there are results
+            if (imgResults.length > 0) document.getElementById('imgZipDownload').classList.remove('hidden');
+            showToast(imgResults.length + ' imagem(ns) convertida(s)!', 'success');
+            return;
+          }
+          processImg(files[idx].file, q, imgSelFormat, w, h, function(err, res) {
+            if (!err && res) addImgResult(files[idx].file, res);
+            idx++;
+            next();
+          });
+        }
+        next();
+      });
+
+      function processImg(file, q, mime, tW, tH, cb) {
+        var reader = new FileReader();
+        reader.onerror = function() { cb('Falha ao ler arquivo'); };
+        reader.onload = function(e) {
+          var img = new Image();
+          img.onerror = function() { cb('Falha ao carregar imagem'); };
+          img.onload = function() {
+            var w = img.naturalWidth, h = img.naturalHeight;
+            if (tW > 0 && tH > 0) { var r = Math.min(tW / w, tH / h); if (r < 1) { w = Math.round(w * r); h = Math.round(h * r); } }
+            else if (tW > 0 && tW < w) { h = Math.round(h * (tW / w)); w = tW; }
+            else if (tH > 0 && tH < h) { w = Math.round(w * (tH / h)); h = tH; }
+            var canvas = document.createElement('canvas');
+            canvas.width = w; canvas.height = h;
+            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            var name = file.name.replace(/\.[^.]+$/, '') + '.' + IMG_EXT[mime];
+            var qArg = IMG_LOSSY.indexOf(mime) !== -1 ? q : undefined;
+            try {
+              canvas.toBlob(function(blob) {
+                if (!blob) { cb('Navegador nao suporta este formato'); return; }
+                cb(null, { blob: blob, name: name, type: mime, ow: img.naturalWidth, oh: img.naturalHeight, nw: w, nh: h });
+              }, mime, qArg);
+            } catch (ex) { cb('Excecao: ' + ex.message); }
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function addImgResult(orig, res) {
+        imgOrigBytes += orig.size;
+        imgConvBytes += res.blob.size;
+        imgResults.push(res);
+        var pct = ((1 - res.blob.size / orig.size) * 100).toFixed(1);
+        var cls = parseFloat(pct) >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500';
+        var sign = parseFloat(pct) >= 0 ? '-' : '+';
+        var bw = Math.max(5, Math.min(100, Math.abs(parseFloat(pct))));
+        var bc = parseFloat(pct) >= 0 ? 'bg-emerald-500' : 'bg-red-400';
+        var url = URL.createObjectURL(res.blob);
+        var list = document.getElementById('imgResultsList');
+        var card = document.createElement('div');
+        card.className = 'bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 p-3 flex items-center gap-3 card-hover fade-in transition-colors';
+        card.innerHTML =
+          '<img src="' + url + '" class="w-14 h-14 object-cover rounded-lg bg-slate-100 dark:bg-slate-800 flex-shrink-0">' +
+          '<div class="flex-1 min-w-0">' +
+            '<p class="text-sm font-medium text-slate-800 dark:text-slate-200 truncate">' + escapeHtml(orig.name) + ' <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400">' + (IMG_EXT[res.type]||res.type).toUpperCase() + '</span></p>' +
+            '<p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">' + formatBytes(orig.size) + ' &rarr; ' + formatBytes(res.blob.size) + ' <span class="' + cls + ' font-bold">(' + sign + Math.abs(pct) + '%)</span></p>' +
+            '<p class="text-[11px] text-slate-400 dark:text-slate-500">' + res.ow + 'x' + res.oh + ' &rarr; ' + res.nw + 'x' + res.nh + ' px</p>' +
+            '<div class="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1.5 mt-1.5"><div class="progress-bar ' + bc + ' h-1.5 rounded-full" style="width:' + bw + '%"></div></div>' +
+          '</div>' +
+          '<button class="dl-img bg-brand-600 text-white px-3 py-2 rounded-lg text-xs font-semibold hover:bg-brand-700 transition-colors flex-shrink-0 border-0 cursor-pointer">Baixar</button>';
+        list.prepend(card);
+        card.querySelector('.dl-img').addEventListener('click', function() { downloadBlob(res.blob, res.name); });
+
+        document.getElementById('imgResultsSection').classList.remove('hidden');
+        if (imgResults.length > 0) document.getElementById('imgZipDownload').classList.remove('hidden');
+        updateImgStats();
+      }
+
+      document.getElementById('imgZipDownload').addEventListener('click', function() {
+        if (imgResults.length === 0) return;
+        if (imgResults.length === 1) { downloadBlob(imgResults[0].blob, imgResults[0].name); return; }
+        var zip = new JSZip();
+        imgResults.forEach(function(r) { zip.file(r.name, r.blob); });
+        zip.generateAsync({ type: 'blob' }).then(function(b) { downloadBlob(b, 'imagens-convertidas.zip'); });
+      });
+
+      function updateImgStats() {
+        document.getElementById('imgStatCount').textContent = imgResults.length;
+        document.getElementById('imgStatOrig').textContent = formatBytes(imgOrigBytes);
+        document.getElementById('imgStatFinal').textContent = formatBytes(imgConvBytes);
+        var saved = imgOrigBytes - imgConvBytes;
+        document.getElementById('imgStatSaved').textContent = formatBytes(Math.abs(saved)) + (saved < 0 ? ' (maior)' : '');
+        var p = imgOrigBytes > 0 ? ((saved / imgOrigBytes) * 100).toFixed(1) : '0.0';
+        document.getElementById('imgTotalSaved').textContent = imgResults.length > 0 ? 'Economia: ' + p + '%' : '';
+      }
+
+      /* ============================================================
+         VIDEO
+      ============================================================ */
+      var dropZoneVid = document.getElementById('dropZoneVid');
+      var fileInputVid = document.getElementById('fileInputVid');
+      var vidControls = document.getElementById('vidControls');
+      var vidPreview = document.getElementById('vidPreview');
+      var currentVideoFile = null;
+
+      dropZoneVid.addEventListener('click', function() { fileInputVid.click(); });
+      dropZoneVid.addEventListener('dragover', function(e) { e.preventDefault(); e.stopPropagation(); dropZoneVid.classList.add('drag-over'); });
+      dropZoneVid.addEventListener('dragleave', function(e) { e.preventDefault(); e.stopPropagation(); dropZoneVid.classList.remove('drag-over'); });
+      dropZoneVid.addEventListener('drop', function(e) {
+        e.preventDefault(); e.stopPropagation();
+        dropZoneVid.classList.remove('drag-over');
+        if (e.dataTransfer.files.length) loadVideo(e.dataTransfer.files[0]);
+      });
+      fileInputVid.addEventListener('change', function() { if (fileInputVid.files.length) loadVideo(fileInputVid.files[0]); fileInputVid.value = ''; });
+
+      function loadVideo(file) {
+        currentVideoFile = file;
+        vidPreview.src = URL.createObjectURL(file);
+        vidControls.classList.remove('hidden');
+        document.getElementById('vidResultSection').classList.add('hidden');
+        vidPreview.onloadedmetadata = function() {
+          var dur = vidPreview.duration;
+          if (!isFinite(dur)) dur = 0;
+          document.getElementById('vidDuration').textContent = dur.toFixed(1) + 's';
+          var endEl = document.getElementById('vidEnd');
+          endEl.value = dur.toFixed(1);
+          endEl.max = dur;
+          document.getElementById('vidStart').max = dur;
+        };
+      }
+
+      document.getElementById('vidProcess').addEventListener('click', function() {
+        if (!currentVideoFile) { showToast('Selecione um video primeiro', 'error'); return; }
+        var start = parseFloat(document.getElementById('vidStart').value) || 0;
+        var endEl = document.getElementById('vidEnd');
+        var end = parseFloat(endEl.value) || vidPreview.duration;
+        var dur = vidPreview.duration;
+        if (!isFinite(dur)) dur = end;
+        if (start >= end) { showToast('O inicio deve ser menor que o fim', 'error'); return; }
+        if (start < 0) start = 0;
+        if (end > dur) end = dur;
+        var cutDuration = end - start;
+        var mute = document.getElementById('vidMute').checked;
+        var fileExt = currentVideoFile.name.split('.').pop().toLowerCase();
+
+        var btn = this;
+        btn.disabled = true;
+        var btnOriginal = btn.innerHTML;
+        btn.innerHTML = '<svg class="w-4 h-4 spinner" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg> Processando...';
+
+        document.getElementById('vidProgressWrap').classList.remove('hidden');
+        setVidProgress(0, 'Preparando...');
+
+        var videoEl = document.createElement('video');
+        videoEl.src = URL.createObjectURL(currentVideoFile);
+        videoEl.muted = true;
+        videoEl.playsInline = true;
+        videoEl.currentTime = start;
+
+        videoEl.onloadedmetadata = function() {
+          var canvas = document.createElement('canvas');
+          canvas.width = videoEl.videoWidth;
+          canvas.height = videoEl.videoHeight;
+          var stream = canvas.captureStream(30);
+
+          if (!mute) {
+            try {
+              var vidStream = videoEl.captureStream ? videoEl.captureStream() : null;
+              if (vidStream && vidStream.getAudioTracks().length) {
+                vidStream.getAudioTracks().forEach(function(t) { stream.addTrack(t); });
+              }
+            } catch (ex) { }
+          }
+
+          var recMime = fileExt === 'webm' ? 'video/webm;codecs=vp9,opus' : 'video/mp4';
+          var recorded = [];
+          var mediaRecorder = new MediaRecorder(stream, { mimeType: recMime });
+          mediaRecorder.ondataavailable = function(ev) { if (ev.data.size) recorded.push(ev.data); };
+          mediaRecorder.onerror = function() { showToast('Erro ao gravar video', 'error'); cleanup(); };
+          mediaRecorder.onstop = function() {
+            var blob = new Blob(recorded, { type: recMime });
+            var outName = currentVideoFile.name.replace(/\.[^.]+$/, '') + '-cortado.' + (fileExt === 'webm' ? 'webm' : 'mp4');
+            displayResult(blob, outName);
+          };
+
+          function cleanup() {
+            stream.getTracks().forEach(function(t) { t.stop(); });
+            btn.disabled = false;
+            btn.innerHTML = btnOriginal;
+          }
+
+          mediaRecorder.start(200);
+
+          function draw() {
+            if (videoEl.currentTime < end && !videoEl.ended) {
+              canvas.getContext('2d').drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+              var prog = Math.min(100, ((videoEl.currentTime - start) / cutDuration) * 100);
+              setVidProgress(prog, 'Processando: ' + videoEl.currentTime.toFixed(1) + 's');
+              requestAnimationFrame(draw);
+            } else {
+              setVidProgress(100, 'Finalizando...');
+              setTimeout(function() { mediaRecorder.stop(); }, 300);
+            }
+          }
+
+          videoEl.ontimeupdate = function() {
+            canvas.getContext('2d').drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+          };
+          videoEl.onended = function() {
+            setVidProgress(100, 'Finalizando...');
+            setTimeout(function() { mediaRecorder.stop(); }, 300);
+          };
+          videoEl.onerror = function() { showToast('Nao foi possivel reproduzir o trecho', 'error'); cleanup(); };
+
+          videoEl.play().then(function() {
+            requestAnimationFrame(draw);
+          }).catch(function(err) {
+            showToast('Erro ao reproduzir: ' + err.message, 'error');
+            cleanup();
+          });
+        };
+
+        function displayResult(blob, outName) {
+          var url = URL.createObjectURL(blob);
+          var result = document.getElementById('vidResult');
+          result.src = url;
+          document.getElementById('vidResultSection').classList.remove('hidden');
+          document.getElementById('vidDownload').onclick = function() { downloadBlob(blob, outName); };
+          setVidProgress(100, 'Concluido!');
+          btn.disabled = false;
+          btn.innerHTML = btnOriginal;
+          showToast('Video exportado com sucesso!', 'success');
+          setTimeout(function() {
+            document.getElementById('vidProgressWrap').classList.add('hidden');
+          }, 1500);
+        }
+      });
+
+      function setVidProgress(pct, text) {
+        document.getElementById('vidProgressBar').style.width = pct + '%';
+        document.getElementById('vidProgressPct').textContent = Math.round(pct) + '%';
+        if (text) document.getElementById('vidProgressText').textContent = text;
       }
 
     })();
