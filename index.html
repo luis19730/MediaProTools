@@ -655,7 +655,12 @@
             '<button class="img-single bg-brand-50 dark:bg-brand-900/30 text-brand-600 dark:text-brand-400 px-3 py-1.5 rounded-lg text-xs font-semibold hover:bg-brand-100 dark:hover:bg-brand-900/50 transition-colors flex-shrink-0 border-0 cursor-pointer" data-idx="' + idx + '">Converter</button>';
           list.appendChild(card);
         });
-        list.querySelectorAll('.img-single').forEach(function(b) { b.addEventListener('click', function(e) { e.stopPropagation(); convertImg(parseInt(this.getAttribute('data-idx'), 10)); }); });
+        list.querySelectorAll('.img-single').forEach(function(b) {
+          b.addEventListener('click', function(e) {
+            e.stopPropagation();
+            convertImg(parseInt(b.getAttribute('data-idx'), 10));
+          });
+        });
       }
 
       function convertImg(idx) {
@@ -685,6 +690,9 @@
         var files = imgPending.slice();
         imgPending = [];
         var idx = 0;
+        var okCount = 0;
+        var failCount = 0;
+        var firstError = null;
         function next() {
           if (idx >= files.length) {
             btn.disabled = false;
@@ -693,11 +701,18 @@
             document.getElementById('imgPreviewSection').classList.add('hidden');
             // show zip button now that there are results
             if (imgResults.length > 0) document.getElementById('imgZipDownload').classList.remove('hidden');
-            showToast(imgResults.length + ' imagem(ns) convertida(s)!', 'success');
+            if (failCount > 0 && okCount === 0) {
+              showToast('Nenhuma imagem convertida. ' + (firstError ? firstError : 'Tente outro formato/imagem.'), 'error');
+            } else if (failCount > 0) {
+              showToast(okCount + ' convertida(s), ' + failCount + ' falhou(ram).' + (firstError ? ' ' + firstError : ''), 'error');
+            } else {
+              showToast(okCount + ' imagem(ns) convertida(s)!', 'success');
+            }
             return;
           }
           processImg(files[idx].file, q, imgSelFormat, w, h, function(err, res) {
-            if (!err && res) addImgResult(files[idx].file, res);
+            if (!err && res) { addImgResult(files[idx].file, res); okCount++; }
+            else { failCount++; if (!firstError && err) firstError = err; }
             idx++;
             next();
           });
@@ -710,23 +725,49 @@
         reader.onerror = function() { cb('Falha ao ler arquivo'); };
         reader.onload = function(e) {
           var img = new Image();
-          img.onerror = function() { cb('Falha ao carregar imagem'); };
+          img.onerror = function() { cb('Falha ao carregar imagem (formato nao suportado ou arquivo invalido)'); };
           img.onload = function() {
             var w = img.naturalWidth, h = img.naturalHeight;
+            if (!w || !h) { cb('Imagem invalida (dimensoes zero)'); return; }
             if (tW > 0 && tH > 0) { var r = Math.min(tW / w, tH / h); if (r < 1) { w = Math.round(w * r); h = Math.round(h * r); } }
             else if (tW > 0 && tW < w) { h = Math.round(h * (tW / w)); w = tW; }
             else if (tH > 0 && tH < h) { w = Math.round(w * (tH / h)); h = tH; }
             var canvas = document.createElement('canvas');
             canvas.width = w; canvas.height = h;
-            canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            var ctx;
+            try {
+              ctx = canvas.getContext('2d');
+            } catch (e) { ctx = null; }
+            if (!ctx) { cb('Navegador bloqueou a leitura da imagem (possivel erro de COR/privacidade tainted canvas). Tente outra imagem.'); return; }
+            try {
+              ctx.drawImage(img, 0, 0, w, h);
+            } catch (e) { cb('Falha ao desenhar imagem: ' + e.message); return; }
+            // Detectar se o canvas ficou "tainted" (impossivel exportar por CORS/privacidade)
+            try { ctx.getImageData(0, 0, 1, 1); }
+            catch (e) { cb('Imagem bloqueada pelo navegador (tainted canvas). Tente outra imagem.'); return; }
             var name = file.name.replace(/\.[^.]+$/, '') + '.' + IMG_EXT[mime];
             var qArg = IMG_LOSSY.indexOf(mime) !== -1 ? q : undefined;
             try {
-              canvas.toBlob(function(blob) {
-                if (!blob) { cb('Navegador nao suporta este formato'); return; }
-                cb(null, { blob: blob, name: name, type: mime, ow: img.naturalWidth, oh: img.naturalHeight, nw: w, nh: h });
-              }, mime, qArg);
-            } catch (ex) { cb('Excecao: ' + ex.message); }
+              if (typeof canvas.toBlob === 'function') {
+                canvas.toBlob(function(blob) {
+                  if (!blob) {
+                    // Fallback: tentar toDataURL (formato pode nao ser suportado por toBlob)
+                    try {
+                      var dataUrl = canvas.toDataURL(mime, qArg);
+                      if (!dataUrl || dataUrl.indexOf('data:') !== 0) { cb('Navegador nao suporta o formato ' + mime); return; }
+                      var b64 = atob(dataUrl.split(',')[1]);
+                      var bin = new Uint8Array(b64.length);
+                      for (var bi = 0; bi < b64.length; bi++) { bin[bi] = b64.charCodeAt(bi); }
+                      cb(null, { blob: new Blob([bin], { type: mime }), name: name, type: mime, ow: img.naturalWidth, oh: img.naturalHeight, nw: w, nh: h });
+                    } catch (ex2) { cb('Navegador nao suporta o formato ' + mime + ' (' + ex2.message + ')'); }
+                    return;
+                  }
+                  cb(null, { blob: blob, name: name, type: mime, ow: img.naturalWidth, oh: img.naturalHeight, nw: w, nh: h });
+                }, mime, qArg);
+              } else {
+                cb('Navegador muito antigo: use um navegador atualizado (Chrome/Firefox/Edge)');
+              }
+            } catch (ex) { cb('Excecao ao converter: ' + ex.message); }
           };
           img.src = e.target.result;
         };
@@ -842,12 +883,27 @@
         videoEl.src = URL.createObjectURL(currentVideoFile);
         videoEl.muted = true;
         videoEl.playsInline = true;
-        videoEl.currentTime = start;
+        videoEl.crossOrigin = 'anonymous';
+
+        if (typeof MediaRecorder === 'undefined') {
+          btn.disabled = false; btn.innerHTML = btnOriginal;
+          document.getElementById('vidProgressWrap').classList.add('hidden');
+          showToast('Seu navegador nao suporta gravacao de video. Use Chrome/Edge/Firefox atualizados.', 'error');
+          return;
+        }
 
         videoEl.onloadedmetadata = function() {
           var canvas = document.createElement('canvas');
-          canvas.width = videoEl.videoWidth;
-          canvas.height = videoEl.videoHeight;
+          canvas.width = videoEl.videoWidth || 640;
+          canvas.height = videoEl.videoHeight || 360;
+          var ctx;
+          try { ctx = canvas.getContext('2d'); } catch (e) { ctx = null; }
+          if (!ctx) { showToast('Navegador nao conseguiu acessar o canvas para o video', 'error'); cleanup(); return; }
+
+          if (typeof canvas.captureStream !== 'function') {
+            showToast('Seu navegador nao suporta captura de video. Use Chrome/Edge/Firefox atualizados.', 'error');
+            cleanup(); return;
+          }
           var stream = canvas.captureStream(30);
 
           if (!mute) {
@@ -859,53 +915,88 @@
             } catch (ex) { }
           }
 
-          var recMime = fileExt === 'webm' ? 'video/webm;codecs=vp9,opus' : 'video/mp4';
+          // MediaRecorder NAO suporta MP4 na maioria dos navegadores -> usar WebM como saida universal
+          var outExt = 'webm';
+          var recMimes = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9', 'video/webm'];
+          var recMime = null;
+          for (var mi = 0; mi < recMimes.length; mi++) {
+            if (window.MediaRecorder && MediaRecorder.isTypeSupported(recMimes[mi])) { recMime = recMimes[mi]; break; }
+          }
+          if (!recMime) {
+            try {
+              recMime = MediaRecorder.isTypeSupported('video/webm') ? 'video/webm' : null;
+            } catch (e) { recMime = null; }
+          }
+          if (!recMime) {
+            showToast('Navegador sem suporte a nenhum codec de gravacao de video', 'error');
+            cleanup(); return;
+          }
+
           var recorded = [];
-          var mediaRecorder = new MediaRecorder(stream, { mimeType: recMime });
+          var mediaRecorder;
+          try {
+            mediaRecorder = new MediaRecorder(stream, { mimeType: recMime });
+          } catch (ex) {
+            showToast('Erro ao inicializar gravador: ' + ex.message, 'error');
+            cleanup(); return;
+          }
           mediaRecorder.ondataavailable = function(ev) { if (ev.data.size) recorded.push(ev.data); };
           mediaRecorder.onerror = function() { showToast('Erro ao gravar video', 'error'); cleanup(); };
           mediaRecorder.onstop = function() {
-            var blob = new Blob(recorded, { type: recMime });
-            var outName = currentVideoFile.name.replace(/\.[^.]+$/, '') + '-cortado.' + (fileExt === 'webm' ? 'webm' : 'mp4');
-            displayResult(blob, outName);
+            try {
+              var blob = new Blob(recorded, { type: recMime });
+              if (!blob.size) { showToast('Nenhum dado de video foi gravado (codec incompativel)', 'error'); cleanup(); return; }
+              var outName = currentVideoFile.name.replace(/\.[^.]+$/, '') + '-cortado.' + outExt;
+              displayResult(blob, outName);
+            } catch (ex) { showToast('Erro ao gerar arquivo: ' + ex.message, 'error'); cleanup(); }
           };
 
           function cleanup() {
-            stream.getTracks().forEach(function(t) { t.stop(); });
+            try { stream.getTracks().forEach(function(t) { t.stop(); }); } catch (e) {}
+            try { if (videoEl.src) URL.revokeObjectURL(videoEl.src); } catch (e) {}
             btn.disabled = false;
             btn.innerHTML = btnOriginal;
           }
 
-          mediaRecorder.start(200);
+          try { mediaRecorder.start(200); }
+          catch (ex) { showToast('Erro ao iniciar gravacao: ' + ex.message, 'error'); cleanup(); return; }
 
           function draw() {
-            if (videoEl.currentTime < end && !videoEl.ended) {
-              canvas.getContext('2d').drawImage(videoEl, 0, 0, canvas.width, canvas.height);
-              var prog = Math.min(100, ((videoEl.currentTime - start) / cutDuration) * 100);
-              setVidProgress(prog, 'Processando: ' + videoEl.currentTime.toFixed(1) + 's');
-              requestAnimationFrame(draw);
-            } else {
-              setVidProgress(100, 'Finalizando...');
-              setTimeout(function() { mediaRecorder.stop(); }, 300);
-            }
+            try {
+              if (videoEl.currentTime < end && !videoEl.ended) {
+                ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+                var prog = Math.min(100, ((videoEl.currentTime - start) / cutDuration) * 100);
+                setVidProgress(prog, 'Processando: ' + videoEl.currentTime.toFixed(1) + 's');
+                requestAnimationFrame(draw);
+              } else {
+                setVidProgress(100, 'Finalizando...');
+                setTimeout(function() { try { mediaRecorder.stop(); } catch (e) { cleanup(); } }, 300);
+              }
+            } catch (e) { showToast('Erro ao processar video: ' + e.message, 'error'); cleanup(); }
           }
 
           videoEl.ontimeupdate = function() {
-            canvas.getContext('2d').drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+            try { ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height); } catch (e) {}
           };
           videoEl.onended = function() {
             setVidProgress(100, 'Finalizando...');
-            setTimeout(function() { mediaRecorder.stop(); }, 300);
+            setTimeout(function() { try { mediaRecorder.stop(); } catch (e) { cleanup(); } }, 300);
           };
           videoEl.onerror = function() { showToast('Nao foi possivel reproduzir o trecho', 'error'); cleanup(); };
 
-          videoEl.play().then(function() {
+          var playPromise;
+          try { videoEl.currentTime = start; } catch (e) {}
+          playPromise = videoEl.play();
+          if (playPromise && playPromise.then) {
+            playPromise.then(function() { requestAnimationFrame(draw); }).catch(function(err) {
+              showToast('Erro ao reproduzir: ' + (err && err.message ? err.message : err), 'error');
+              cleanup();
+            });
+          } else {
             requestAnimationFrame(draw);
-          }).catch(function(err) {
-            showToast('Erro ao reproduzir: ' + err.message, 'error');
-            cleanup();
-          });
+          }
         };
+        videoEl.onerror = function() { showToast('Nao foi possivel carregar o video', 'error'); btn.disabled = false; btn.innerHTML = btnOriginal; document.getElementById('vidProgressWrap').classList.add('hidden'); };
 
         function displayResult(blob, outName) {
           var url = URL.createObjectURL(blob);
