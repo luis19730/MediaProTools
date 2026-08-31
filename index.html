@@ -3,272 +3,662 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-  <meta http-equiv="Pragma" content="no-cache">
-  <meta http-equiv="Expires" content="0">
-  <title>Sistema de Gerenciamento de Vtr - Bda Inf Amv</title>
-  <link rel="stylesheet" href="css/style.css?v=11">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <title>Conversor & Otimizador de Imagens Pro</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#eff6ff', 100: '#dbeafe', 200: '#bfdbfe', 300: '#93c5fd',
+              400: '#60a5fa', 500: '#3b82f6', 600: '#2563eb', 700: '#1d4ed8',
+              800: '#1e40af', 900: '#1e3a5f'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    *, *::before, *::after { box-sizing: border-box; }
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .drop-zone { transition: all .25s ease; }
+    .drop-zone.drag-over {
+      border-color: #3b82f6; background: #eff6ff;
+      box-shadow: 0 0 0 4px rgba(59,130,246,.15);
+    }
+    .fade-in { animation: fadeIn .35s ease both; }
+    @keyframes fadeIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+    .progress-bar { transition: width .4s ease; }
+    .format-btn.active { background-color: #2563eb; color: #fff; border-color: #2563eb; }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+    input[type=number] { -moz-appearance: textfield; }
+    .card-image { transition: transform .2s ease, box-shadow .2s ease; }
+    .card-image:hover { transform: translateY(-2px); box-shadow: 0 8px 25px rgba(0,0,0,.08); }
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+    .spinner { animation: spin 1s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
 </head>
-<body>
-  <header class="header">
-    <div class="header-left">
-      <div class="header-logo"><img src="img/logo.png" alt="Bda Inf Amv"></div>
-      <div class="header-title">
-        <h1>Sistema de Disponibilidade de Viaturas</h1>
-        <p>Brigada de Infantaria Aeromóvel</p>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <!-- HEADER -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 flex items-center justify-center">
+          <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold text-slate-900 leading-tight">Image Pro</h1>
+          <p class="text-[11px] text-slate-400 leading-none hidden sm:block">Conversor & Otimizador</p>
+        </div>
       </div>
-    </div>
-    <div class="header-nav">
-      <a href="controle_combustivel.html" class="nav-btn">Combustível</a>
-    </div>
-    <div class="header-time">
-      <div id="dataAtual"></div>
-      <div class="hora" id="horaAtual"></div>
+      <div class="flex items-center gap-3">
+        <span class="hidden md:flex items-center gap-1.5 text-xs text-slate-400 bg-slate-50 px-3 py-1.5 rounded-full">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
+          100% Client-Side
+        </span>
+        <button id="clearAllBtn" class="text-xs text-slate-400 hover:text-red-500 transition-colors hidden" title="Limpar tudo">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+        </button>
+      </div>
     </div>
   </header>
 
-  <main class="container">
-    <!-- Indicador Geral -->
-    <div class="indicador-geral">
-      <div class="velocimetro">
-        <canvas id="velocimetroCanvas" width="320" height="180"></canvas>
-        <div class="velocimetro-valor" id="indiceGeralValor">0%</div>
-      </div>
-      <div class="indicador-geral-info">
-        <h2>Índice Geral de Disponibilidade da Brigada</h2>
-        <p>Percentual de viaturas não blindadas Disponíveis</p>
-        <div class="status-badges">
-          <div class="status-badge pronta"><span class="dot"></span><span id="badgeProntas">0</span> Disponíveis</div>
+  <!-- MAIN -->
+  <main class="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+
+    <!-- HERO -->
+    <section class="text-center mb-8 sm:mb-10">
+      <h2 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 mb-3 tracking-tight">
+        Converta e otimize suas imagens
+      </h2>
+      <p class="text-slate-500 max-w-2xl mx-auto text-sm sm:text-base leading-relaxed">
+        Arraste suas imagens, ajuste a qualidade, redimensione e converta entre PNG, JPEG e WebP.
+        Tudo acontece direto no seu navegador &mdash; sem envio de dados.
+      </p>
+    </section>
+
+    <!-- LAYOUT -->
+    <div class="flex flex-col lg:flex-row gap-6 lg:gap-8">
+
+      <!-- COLUNA PRINCIPAL -->
+      <div class="flex-1 min-w-0 space-y-5">
+
+        <!-- DROP ZONE -->
+        <div id="dropZone" class="drop-zone border-2 border-dashed border-slate-300 rounded-2xl p-8 sm:p-12 text-center cursor-pointer bg-white hover:border-brand-400">
+          <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-brand-50 flex items-center justify-center">
+            <svg class="w-7 h-7 text-brand-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0l-4 4m4-4l4 4M4 20h16"/></svg>
+          </div>
+          <p class="text-slate-700 font-semibold text-base mb-1">Arraste suas imagens aqui</p>
+          <p class="text-sm text-slate-400 mb-4">ou clique para selecionar do computador</p>
+          <input type="file" id="fileInput" multiple accept="image/png,image/jpeg,image/webp" class="hidden">
+          <span class="inline-flex items-center gap-1.5 text-sm bg-brand-600 text-white px-5 py-2.5 rounded-xl font-semibold hover:bg-brand-700 transition-colors shadow-sm shadow-brand-200">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+            Selecionar arquivos
+          </span>
+          <p class="text-xs text-slate-400 mt-3">Aceita PNG, JPG, JPEG e WebP</p>
         </div>
-      </div>
-    </div>
 
-    <!-- Cards de Indicadores -->
-    <div class="indicadores-grid">
-      <div class="indicador-card blue">
-        <div class="label">Total Frota (Não Blindada)</div>
-        <div class="valor" id="totalFrota">0</div>
-        <div class="sub">12 OMs</div>
-      </div>
-      <div class="indicador-card green">
-        <div class="label">Vtr Disponíveis</div>
-        <div class="valor" id="vtrProntas">0</div>
-        <div class="sub">Disponíveis para emprego imediato</div>
-      </div>
+        <!-- CONTROLES -->
+        <div id="controlsPanel" class="hidden bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 space-y-5">
 
+          <!-- FORMATO -->
+          <div>
+            <label class="text-sm font-semibold text-slate-700 mb-2.5 block">Formato de saida</label>
+            <div class="flex flex-wrap gap-2" id="formatOptions">
+              <button data-format="image/webp" class="format-btn active border-2 border-brand-600 px-4 py-2 rounded-xl text-sm font-semibold transition-all">WebP</button>
+              <button data-format="image/jpeg" class="format-btn border-2 border-slate-200 text-slate-600 bg-white px-4 py-2 rounded-xl text-sm font-semibold hover:border-slate-300 transition-all">JPEG</button>
+              <button data-format="image/png" class="format-btn border-2 border-slate-200 text-slate-600 bg-white px-4 py-2 rounded-xl text-sm font-semibold hover:border-slate-300 transition-all">PNG</button>
+            </div>
+            <p id="formatNote" class="text-xs text-slate-400 mt-2">Compressao com perda - ajuste a qualidade abaixo.</p>
+          </div>
 
-    </div>
+          <!-- QUALIDADE -->
+          <div id="qualitySection">
+            <div class="flex items-center justify-between mb-2">
+              <label class="text-sm font-semibold text-slate-700" for="qualityRange">Qualidade</label>
+              <span id="qualityValue" class="text-sm font-bold text-brand-600 bg-brand-50 px-2.5 py-0.5 rounded-lg">80%</span>
+            </div>
+            <input id="qualityRange" type="range" min="10" max="100" value="80" step="1" class="w-full h-2 bg-slate-200 rounded-full appearance-none cursor-pointer accent-brand-600">
+            <div class="flex justify-between text-[11px] text-slate-400 mt-1 px-0.5">
+              <span>Arquivo menor</span>
+              <span>Melhor qualidade</span>
+            </div>
+          </div>
 
-    <!-- Cadastramento de Viaturas -->
-    <div class="secao" id="cadastro">
-      <div class="secao-header">
-        <h2>Cadastramento de Viaturas por OM</h2>
-      </div>
-      <div style="background:var(--bg-card);border:1px solid var(--border);border-radius:12px;padding:24px;">
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(90px,1fr));gap:6px;" id="botoesOMs"></div>
-        <div id="composicaoContainer" style="display:none;margin-top:16px;">
-          <h3 style="margin:0 0 12px 0;font-size:15px;" id="omTitulo"></h3>
-          <div style="overflow-x:auto;">
-            <table class="tabela-composicao">
-              <thead>
-                <tr>
-                  <th style="text-align:left;min-width:220px;">Tipo de Vtr</th>
-                  <th style="text-align:center;min-width:100px;">Total de Vtr OM</th>
-                  <th style="text-align:center;min-width:120px;">Qnt Vtr Indisponíveis</th>
-                  <th style="text-align:center;min-width:120px;">% Disponibilidade</th>
-                  <th style="text-align:center;min-width:120px;">Ações</th>
-                </tr>
-              </thead>
-              <tbody id="composicaoTbody"></tbody>
-            </table>
+          <!-- REDIMENSIONAMENTO -->
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <label class="text-sm font-semibold text-slate-700">Redimensionar (opcional)</label>
+              <label class="relative inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="resizeToggle" class="sr-only peer">
+                <div class="w-9 h-5 bg-slate-200 peer-focus:ring-2 peer-focus:ring-brand-300 rounded-full peer peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-brand-600"></div>
+              </label>
+            </div>
+            <div id="resizeFields" class="hidden mt-3">
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="text-xs text-slate-500 mb-1 block">Largura (px)</label>
+                  <input id="resizeW" type="number" min="1" max="10000" placeholder="Ex: 1920" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent placeholder:text-slate-300">
+                </div>
+                <div>
+                  <label class="text-xs text-slate-500 mb-1 block">Altura (px)</label>
+                  <input id="resizeH" type="number" min="1" max="10000" placeholder="Ex: 1080" class="w-full border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-transparent placeholder:text-slate-300">
+                </div>
+              </div>
+              <p class="text-[11px] text-slate-400 mt-2 flex items-center gap-1">
+                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                Preencha apenas uma dimensao para manter a proporcao.
+              </p>
+            </div>
+          </div>
+
+          <!-- BOTOES -->
+          <div class="flex flex-col sm:flex-row gap-3 pt-2">
+            <button id="convertAllBtn" class="flex-1 inline-flex items-center justify-center gap-2 bg-brand-600 text-white px-6 py-3 rounded-xl font-semibold text-sm hover:bg-brand-700 transition-colors shadow-sm shadow-brand-200">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              Converter todas
+            </button>
+            <button id="downloadAllBtn" class="hidden flex-1 inline-flex items-center justify-center gap-2 bg-emerald-600 text-white px-6 py-3 rounded-xl font-semibold text-sm hover:bg-emerald-700 transition-colors shadow-sm shadow-emerald-200">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
+              Baixar todas (.zip)
+            </button>
+          </div>
+        </div>
+
+        <!-- PREVIEW -->
+        <div id="previewSection" class="hidden">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-semibold text-slate-800 text-sm flex items-center gap-2">
+              <svg class="w-4 h-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+              Imagens carregadas
+            </h3>
+            <span id="imageCount" class="text-xs text-slate-400 bg-slate-100 px-2 py-1 rounded-lg">0 imagens</span>
+          </div>
+          <div id="previewList" class="space-y-2.5"></div>
+        </div>
+
+        <!-- RESULTADOS -->
+        <div id="resultsSection" class="hidden">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="font-semibold text-slate-800 text-sm flex items-center gap-2">
+              <svg class="w-4 h-4 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              Conversoes concluidas
+            </h3>
+            <span id="totalSaved" class="text-xs font-semibold text-emerald-600"></span>
+          </div>
+          <div id="resultsList" class="space-y-2.5"></div>
+        </div>
+
+        <!-- ADSENSE ABAIXO -->
+        <div class="border-2 border-dashed border-slate-200 rounded-2xl p-6 sm:p-8 text-center">
+          <p class="text-[11px] text-slate-300 font-medium uppercase tracking-wider mb-1">Publicidade</p>
+          <div class="bg-slate-100 rounded-xl py-8 flex items-center justify-center">
+            <span class="text-xs text-slate-400">Google AdSense - Banner 728x90</span>
           </div>
         </div>
       </div>
-      <div id="mensagem" style="display:none;margin-top:16px;padding:16px;border-radius:8px;font-weight:600;"></div>
-    </div>
 
-    <!-- Índice por OM -->
-    <div class="secao">
-      <div class="secao-header">
-        <h2>Índice de Disponibilidade por Organização Militar</h2>
-      </div>
-      <div class="tabela-om" id="tabelaOmContainer">
-        <table>
-          <thead>
-            <tr>
-              <th>Organização Militar (OM)</th>
-              <th>Total Frota</th>
-              <th>Vtr Disponíveis</th>
-              <th>Índice de Disponibilidade</th>
-              <th>Visual</th>
-            </tr>
-          </thead>
-          <tbody id="tabelaOmBody">
-            <tr><td colspan="5" class="loading">Carregando dados...</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- Gráfico de Barras Comparativo -->
-    <div class="secao">
-      <div class="secao-header">
-        <h2>Comparativo de Disponibilidade entre OMs</h2>
-      </div>
-      <div style="background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 20px;">
-        <div class="grafico-barras" id="graficoBarras"></div>
-        <div style="display:flex; gap:16px; justify-content:center; margin-top:12px;">
-          <span style="font-size:11px; color:var(--text-muted); display:flex; align-items:center; gap:4px;"><span style="width:10px;height:10px;background:var(--green);border-radius:2px;display:inline-block;"></span> Disponíveis</span>
+      <!-- SIDEBAR -->
+      <aside class="w-full lg:w-72 flex-shrink-0 space-y-4">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5">
+          <h4 class="font-semibold text-slate-800 text-sm mb-3 flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-brand-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            Como funciona
+          </h4>
+          <ol class="space-y-3">
+            <li class="flex items-start gap-2.5 text-xs text-slate-500">
+              <span class="w-5 h-5 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center text-[10px] font-bold flex-shrink-0 mt-0.5">1</span>
+              Arraste ou selecione suas imagens
+            </li>
+            <li class="flex items-start gap-2.5 text-xs text-slate-500">
+              <span class="w-5 h-5 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center text-[10px] font-bold flex-shrink-0 mt-0.5">2</span>
+              Escolha o formato e ajuste a qualidade
+            </li>
+            <li class="flex items-start gap-2.5 text-xs text-slate-500">
+              <span class="w-5 h-5 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center text-[10px] font-bold flex-shrink-0 mt-0.5">3</span>
+              Opcionalmente redimensione
+            </li>
+            <li class="flex items-start gap-2.5 text-xs text-slate-500">
+              <span class="w-5 h-5 rounded-full bg-brand-50 text-brand-600 flex items-center justify-center text-[10px] font-bold flex-shrink-0 mt-0.5">4</span>
+              Converta e baixe seus arquivos otimizados
+            </li>
+          </ol>
         </div>
-      </div>
-    </div>
-
-    <div class="pareto-card" style="margin-bottom:24px;">
-      <h3>📊 Disponibilidade por OM</h3>
-      <div id="pizzaContainer" class="pizza-grid">
-        <div class="loading">Carregando...</div>
-      </div>
-    </div>
-
-    <!-- Detalhamento por OM -->
-    <div class="secao">
-      <div class="secao-header">
-        <h2>Detalhamento por Organização Militar</h2>
-      </div>
-      <div id="detalhamentoOmContainer"></div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-5">
+          <h4 class="font-semibold text-slate-800 text-sm mb-3 flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-brand-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+            Estatisticas
+          </h4>
+          <div class="space-y-2.5">
+            <div class="flex justify-between items-center">
+              <span class="text-xs text-slate-500">Convertidas</span>
+              <span class="text-sm font-bold text-slate-800" id="statCount">0</span>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="text-xs text-slate-500">Original</span>
+              <span class="text-sm font-semibold text-slate-600" id="statOriginal">0 B</span>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="text-xs text-slate-500">Final</span>
+              <span class="text-sm font-semibold text-slate-600" id="statFinal">0 B</span>
+            </div>
+            <div class="border-t border-slate-100 pt-2.5 flex justify-between items-center">
+              <span class="text-xs font-medium text-slate-600">Economia</span>
+              <span class="text-sm font-bold text-emerald-600" id="statSaved">0 B</span>
+            </div>
+          </div>
+        </div>
+        <div class="border-2 border-dashed border-slate-200 rounded-2xl p-5 text-center">
+          <p class="text-[10px] text-slate-300 font-medium uppercase tracking-wider mb-2">Publicidade</p>
+          <div class="bg-slate-100 rounded-xl aspect-[4/5] flex items-center justify-center">
+            <span class="text-xs text-slate-400">AdSense<br>300x250</span>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-5">
+          <h4 class="font-semibold text-slate-800 text-sm mb-3">Formatos</h4>
+          <div class="flex flex-wrap gap-1.5">
+            <span class="text-[10px] font-medium px-2 py-1 rounded-lg bg-blue-50 text-blue-600">PNG</span>
+            <span class="text-[10px] font-medium px-2 py-1 rounded-lg bg-orange-50 text-orange-600">JPEG</span>
+            <span class="text-[10px] font-medium px-2 py-1 rounded-lg bg-purple-50 text-purple-600">WebP</span>
+          </div>
+        </div>
+      </aside>
     </div>
   </main>
 
-  <script src="js/modo-estatico.js?v=11"></script>
-  <script src="js/dashboard.js?v=11"></script>
+  <!-- FOOTER -->
+  <footer class="bg-white border-t border-slate-200 py-5 mt-auto">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
+      <p>Conversor & Otimizador de Imagens Pro - Nenhuma imagem sai do seu navegador.</p>
+      <p class="flex items-center gap-1.5">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
+        Processamento 100% local
+      </p>
+    </div>
+  </footer>
+
+  <!-- JSZip -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <!-- LOGICA -->
   <script>
-    const TIPOS = [
-      'VTP 5 Psg', 'VTP Picape 5 Psg', 'VTP Ônibus', 'VTP Micro-ônibus', 'VTP Van 14 a 16 Psg',
-      'VTNE ¾ Ton', 'VTNE 5 Ton', 'VTNE 2 ½ Ton',
-      'VTE Ambulância', 'VTE Cisterna Água', 'VTE Cisterna Combustível', 'VTE Baú',
-      'VTP Motocicleta', 'VSRNE Reboque'
-    ];
+    (function() {
+      'use strict';
 
-    let omIdAtual = null;
+      var dropZone = document.getElementById('dropZone');
+      var fileInput = document.getElementById('fileInput');
+      var controlsPanel = document.getElementById('controlsPanel');
+      var formatNote = document.getElementById('formatNote');
+      var qualityRange = document.getElementById('qualityRange');
+      var qualityValueEl = document.getElementById('qualityValue');
+      var qualitySection = document.getElementById('qualitySection');
+      var resizeToggle = document.getElementById('resizeToggle');
+      var resizeFields = document.getElementById('resizeFields');
+      var resizeW = document.getElementById('resizeW');
+      var resizeH = document.getElementById('resizeH');
+      var convertAllBtn = document.getElementById('convertAllBtn');
+      var downloadAllBtn = document.getElementById('downloadAllBtn');
+      var clearAllBtn = document.getElementById('clearAllBtn');
+      var previewSection = document.getElementById('previewSection');
+      var previewList = document.getElementById('previewList');
+      var imageCountEl = document.getElementById('imageCount');
+      var resultsSection = document.getElementById('resultsSection');
+      var resultsList = document.getElementById('resultsList');
+      var totalSavedEl = document.getElementById('totalSaved');
+      var statCount = document.getElementById('statCount');
+      var statOriginal = document.getElementById('statOriginal');
+      var statFinal = document.getElementById('statFinal');
+      var statSaved = document.getElementById('statSaved');
+      var formatBtns = document.querySelectorAll('.format-btn');
 
-    function indicadorCor(pct) {
-      return pct >= 85 ? '#22c55e' : pct >= 70 ? '#eab308' : '#ef4444';
-    }
+      var FORMAT_EXT = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png' };
+      var LOSSY_FORMATS = ['image/webp', 'image/jpeg'];
+      var selectedFormat = 'image/webp';
+      var pendingFiles = [];
+      var convertedResults = [];
+      var totalOrigBytes = 0;
+      var totalConvBytes = 0;
 
-    async function carregarBotoesOMs() {
-      const [omsRes, statusRes] = await Promise.all([
-        fetch(API+'/oms'),
-        fetch(API+'/oms/status')
-      ]);
-      const oms = await omsRes.json();
-      const status = await statusRes.json();
-      const mapa = {};
-      status.forEach(function(s) { mapa[s.id] = s.indice_disponibilidade; });
-      const container = document.getElementById('botoesOMs');
-      container.innerHTML = oms.map(function(o) {
-        var pct = mapa[o.id] || 0;
-        var cor = indicadorCor(pct);
-        return '<button class="btn btn-secondary" data-id="' + o.id + '" onclick="selecionarOM(' + o.id + ')" style="font-size:10px;padding:4px 4px;white-space:nowrap;display:flex;align-items:center;gap:3px;justify-content:center;">' +
-          '<span style="width:8px;height:8px;border-radius:50%;background:' + cor + ';display:inline-block;"></span>' +
-          o.sigla + ' <span style="font-size:10px;opacity:0.7;">' + pct + '%</span></button>';
-      }).join('');
-    }
-    carregarBotoesOMs();
-
-    async function selecionarOM(id) {
-      omIdAtual = id;
-      document.getElementById('botoesOMs').querySelectorAll('button').forEach(function(b) { b.classList.remove('btn-primary'); b.classList.add('btn-secondary'); });
-      var btn = document.getElementById('botoesOMs').querySelector('button[data-id="' + id + '"]');
-      if (btn) { btn.classList.remove('btn-secondary'); btn.classList.add('btn-primary'); }
-      var res = await fetch(API+'/composicao?om_id=' + id);
-      var dados = await res.json();
-      var titulo = (btn ? btn.textContent.replace(/[0-9]+%/g,'').trim() : 'OM ' + id);
-      document.getElementById('omTitulo').textContent = titulo;
-      renderizarTabela(dados || {});
-      document.getElementById('composicaoContainer').style.display = 'block';
-    }
-
-    function renderizarTabela(dados) {
-      const tbody = document.getElementById('composicaoTbody');
-      tbody.innerHTML = TIPOS.map(function(tipo) {
-        const info = dados[tipo] || { total: 0, indisponiveis: 0 };
-        const total = info.total || 0;
-        const indisp = info.indisponiveis || 0;
-        const prontas = total - indisp;
-        const pct = total > 0 ? ((prontas / total) * 100).toFixed(1) : 0;
-        const cor = pct >= 85 ? 'var(--green)' : pct >= 70 ? 'var(--yellow)' : 'var(--red)';
-        var temDados = total > 0;
-        var readonlyAttr = temDados ? 'readonly' : '';
-        var bgStyle = temDados ? 'background:#000;cursor:not-allowed;' : '';
-        var btnText = temDados ? 'Alterar' : 'Salvar';
-        var btnClass = temDados ? 'btn btn-secondary btn-row' : 'btn btn-primary btn-row';
-        var btnClick = temDados ? "alterarLinha('" + tipo + "')" : "salvarLinha('" + tipo + "')";
-        return '<tr>' +
-          '<td style="font-weight:600;">' + tipo + '</td>' +
-          '<td style="text-align:center;padding:4px;"><input type="number" min="0" class="input-comp total-input" data-tipo="' + tipo + '" value="' + total + '" ' + readonlyAttr + ' style="width:70px;text-align:center;padding:6px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text-primary);' + bgStyle + '"></td>' +
-          '<td style="text-align:center;padding:4px;"><input type="number" min="0" class="input-comp indisp-input" data-tipo="' + tipo + '" value="' + indisp + '" ' + readonlyAttr + ' style="width:70px;text-align:center;padding:6px;font-size:13px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text-primary);' + bgStyle + '"></td>' +
-          '<td style="text-align:center;font-weight:700;color:' + cor + ';" class="pct-cell" data-tipo="' + tipo + '">' + pct + '%</td>' +
-          '<td style="text-align:center;padding:4px;"><button class="' + btnClass + '" data-tipo="' + tipo + '" onclick="' + btnClick + '" style="font-size:11px;padding:4px 10px;">' + btnText + '</button></td>' +
-        '</tr>';
-      }).join('');
-      document.querySelectorAll('.input-comp:not([readonly])').forEach(function(el) {
-        el.addEventListener('input', atualizarPct);
-      });
-    }
-
-    function atualizarPct() {
-      document.querySelectorAll('.pct-cell').forEach(function(td) {
-        const tipo = td.getAttribute('data-tipo');
-        const total = parseInt(document.querySelector('.total-input[data-tipo="' + tipo + '"]').value) || 0;
-        const indisp = parseInt(document.querySelector('.indisp-input[data-tipo="' + tipo + '"]').value) || 0;
-        const prontas = total - indisp;
-        const pct = total > 0 ? ((prontas / total) * 100).toFixed(1) : 0;
-        const cor = pct >= 85 ? 'var(--green)' : pct >= 70 ? 'var(--yellow)' : 'var(--red)';
-        td.textContent = pct + '%';
-        td.style.color = cor;
-      });
-    }
-
-    function alterarLinha(tipo) {
-      var inputs = document.querySelectorAll('.total-input[data-tipo="' + tipo + '"], .indisp-input[data-tipo="' + tipo + '"]');
-      inputs.forEach(function(el) { el.removeAttribute('readonly'); el.style.background = 'var(--bg-secondary)'; el.style.cursor = 'text'; el.addEventListener('input', atualizarPct); });
-      var btn = document.querySelector('.btn-row[data-tipo="' + tipo + '"]');
-      btn.textContent = 'Salvar';
-      btn.className = 'btn btn-primary btn-row';
-      btn.onclick = function() { salvarLinha(tipo); };
-    }
-
-    async function salvarLinha(tipo) {
-      if (!omIdAtual) { alert('Selecione uma OM.'); return; }
-      var total = parseInt(document.querySelector('.total-input[data-tipo="' + tipo + '"]').value) || 0;
-      var indisp = parseInt(document.querySelector('.indisp-input[data-tipo="' + tipo + '"]').value) || 0;
-      var dados = {};
-      dados[tipo] = { total: total, indisponiveis: indisp };
-      try {
-        const res = await fetch(API+'/composicao', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ om_id: omIdAtual, dados: dados })
+      /* ---- Format selector ---- */
+      formatBtns.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          formatBtns.forEach(function(b) {
+            b.classList.remove('active');
+            b.classList.add('border-slate-200', 'text-slate-600');
+            b.classList.remove('border-brand-600');
+          });
+          btn.classList.add('active');
+          btn.classList.remove('border-slate-200', 'text-slate-600');
+          btn.classList.add('border-brand-600');
+          selectedFormat = btn.getAttribute('data-format');
+          var isLossy = LOSSY_FORMATS.indexOf(selectedFormat) !== -1;
+          qualitySection.style.display = isLossy ? '' : 'none';
+          formatNote.textContent = isLossy
+            ? 'Compressao com perda - ajuste a qualidade abaixo.'
+            : 'Compressao sem perda - qualidade maxima.';
         });
-        const r = await res.json();
-        const msg = document.getElementById('mensagem');
-        msg.style.display = 'block';
-        if (res.ok) {
-          msg.style.background = 'var(--green-bg, #e6ffe6)';
-          msg.style.color = 'var(--green, #2e7d32)';
-          msg.style.border = '1px solid var(--green, #2e7d32)';
-          msg.textContent = tipo + ' salvo com sucesso!';
-          setTimeout(function() { location.reload(); }, 500);
-        } else {
-          msg.style.background = 'var(--red-bg, #ffe6e6)';
-          msg.style.color = 'var(--red, #c62828)';
-          msg.style.border = '1px solid var(--red, #c62828)';
-          msg.textContent = r.erro || 'Erro ao salvar';
+      });
+
+      /* ---- Quality slider ---- */
+      qualityRange.addEventListener('input', function() {
+        qualityValueEl.textContent = qualityRange.value + '%';
+      });
+
+      /* ---- Resize toggle ---- */
+      resizeToggle.addEventListener('change', function() {
+        resizeFields.classList.toggle('hidden', !resizeToggle.checked);
+      });
+
+      /* ---- Drop zone ---- */
+      dropZone.addEventListener('click', function() { fileInput.click(); });
+      dropZone.addEventListener('dragover', function(e) { e.preventDefault(); e.stopPropagation(); dropZone.classList.add('drag-over'); });
+      dropZone.addEventListener('dragleave', function(e) { e.preventDefault(); e.stopPropagation(); dropZone.classList.remove('drag-over'); });
+      dropZone.addEventListener('drop', function(e) {
+        e.preventDefault();
+        e.stopPropagation();
+        dropZone.classList.remove('drag-over');
+        addFiles(e.dataTransfer.files);
+      });
+      fileInput.addEventListener('change', function() { addFiles(fileInput.files); });
+
+      /* ---- Add files ---- */
+      function addFiles(fileList) {
+        var validTypes = ['image/png', 'image/jpeg', 'image/webp'];
+        var added = 0;
+        Array.from(fileList).forEach(function(file) {
+          if (validTypes.indexOf(file.type) === -1) return;
+          pendingFiles.push({ file: file, id: Date.now() + '_' + Math.random().toString(36).slice(2, 7) });
+          added++;
+        });
+        if (added > 0) {
+          renderPreview();
+          controlsPanel.classList.remove('hidden');
+          clearAllBtn.classList.remove('hidden');
         }
-        setTimeout(function() { msg.style.display = 'none'; }, 3000);
-      } catch(e) { alert('Erro de conexao.'); }
-    }
+        fileInput.value = '';
+      }
+
+      /* ---- Render preview ---- */
+      function renderPreview() {
+        previewSection.classList.remove('hidden');
+        imageCountEl.textContent = pendingFiles.length + ' imagem' + (pendingFiles.length !== 1 ? 's' : '');
+        previewList.innerHTML = '';
+        pendingFiles.forEach(function(item, idx) {
+          var card = document.createElement('div');
+          card.className = 'bg-white rounded-xl border border-slate-200 p-3 flex items-center gap-3 card-image fade-in';
+          var thumbUrl = URL.createObjectURL(item.file);
+          var ext = item.file.type.split('/')[1].toUpperCase();
+          card.innerHTML =
+            '<img src="' + thumbUrl + '" alt="" class="w-14 h-14 object-cover rounded-lg bg-slate-100 flex-shrink-0" onerror="this.style.display=\'none\'">' +
+            '<div class="flex-1 min-w-0">' +
+              '<div class="flex items-center gap-2">' +
+                '<p class="text-sm font-medium text-slate-800 truncate">' + escapeHtml(item.file.name) + '</p>' +
+                '<span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">' + ext + '</span>' +
+              '</div>' +
+              '<p class="text-xs text-slate-400 mt-0.5">' + formatBytes(item.file.size) + '</p>' +
+            '</div>' +
+            '<button class="convert-single-btn text-xs bg-brand-50 text-brand-600 px-3 py-1.5 rounded-lg font-semibold hover:bg-brand-100 transition-colors flex-shrink-0 border-0 cursor-pointer" data-idx="' + idx + '">Converter</button>';
+          previewList.appendChild(card);
+        });
+
+        var singleBtns = previewList.querySelectorAll('.convert-single-btn');
+        singleBtns.forEach(function(btn) {
+          btn.addEventListener('click', function(e) {
+            e.stopPropagation();
+            var idx = parseInt(this.getAttribute('data-idx'), 10);
+            convertSingle(idx);
+          });
+        });
+      }
+
+      /* ---- Convert single ---- */
+      function convertSingle(idx) {
+        var item = pendingFiles[idx];
+        if (!item) return;
+        var quality = parseInt(qualityRange.value, 10) / 100;
+        var tW = resizeToggle.checked && resizeW.value ? parseInt(resizeW.value, 10) : 0;
+        var tH = resizeToggle.checked && resizeH.value ? parseInt(resizeH.value, 10) : 0;
+
+        processFile(item.file, quality, selectedFormat, tW, tH, function(err, result) {
+          if (err || !result) {
+            showToast('Erro ao converter: ' + (err || 'desconhecido'), 'error');
+            return;
+          }
+          addResult(item.file, result);
+          pendingFiles.splice(idx, 1);
+          renderPreview();
+          if (pendingFiles.length === 0) previewSection.classList.add('hidden');
+          imageCountEl.textContent = pendingFiles.length + ' imagem' + (pendingFiles.length !== 1 ? 's' : '');
+        });
+      }
+
+      /* ---- Convert all ---- */
+      convertAllBtn.addEventListener('click', function() {
+        if (pendingFiles.length === 0) return;
+        var origHTML = convertAllBtn.innerHTML;
+        convertAllBtn.disabled = true;
+        convertAllBtn.innerHTML = '<svg class="w-4 h-4 spinner" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg> Convertendo...';
+
+        var quality = parseInt(qualityRange.value, 10) / 100;
+        var tW = resizeToggle.checked && resizeW.value ? parseInt(resizeW.value, 10) : 0;
+        var tH = resizeToggle.checked && resizeH.value ? parseInt(resizeH.value, 10) : 0;
+        var files = pendingFiles.slice();
+        pendingFiles = [];
+        var idx = 0;
+
+        function next() {
+          if (idx >= files.length) {
+            convertAllBtn.disabled = false;
+            convertAllBtn.innerHTML = origHTML;
+            renderPreview();
+            previewSection.classList.add('hidden');
+            imageCountEl.textContent = '0 imagens';
+            return;
+          }
+          var item = files[idx];
+          processFile(item.file, quality, selectedFormat, tW, tH, function(err, result) {
+            if (!err && result) addResult(item.file, result);
+            idx++;
+            next();
+          });
+        }
+        next();
+      });
+
+      /* ---- Process file via Canvas ---- */
+      function processFile(file, quality, targetMime, targetW, targetH, callback) {
+        var reader = new FileReader();
+        reader.onerror = function() { callback('Falha ao ler arquivo'); };
+        reader.onload = function(e) {
+          var img = new Image();
+          img.onerror = function() { callback('Falha ao carregar imagem no Canvas'); };
+          img.onload = function() {
+            var w = img.naturalWidth;
+            var h = img.naturalHeight;
+
+            if (targetW > 0 && targetH > 0) {
+              var ratio = Math.min(targetW / w, targetH / h);
+              if (ratio < 1) { w = Math.round(w * ratio); h = Math.round(h * ratio); }
+            } else if (targetW > 0 && targetW < w) {
+              h = Math.round(h * (targetW / w));
+              w = targetW;
+            } else if (targetH > 0 && targetH < h) {
+              w = Math.round(w * (targetH / h));
+              h = targetH;
+            }
+
+            var canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            var ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+
+            var ext = FORMAT_EXT[targetMime];
+            var newName = file.name.replace(/\.[^.]+$/, '') + '.' + ext;
+
+            try {
+              var qualityArg = undefined;
+              if (LOSSY_FORMATS.indexOf(targetMime) !== -1) qualityArg = quality;
+
+              canvas.toBlob(function(blob) {
+                if (!blob) {
+                  callback('Navegador nao suporta este formato');
+                  return;
+                }
+                callback(null, {
+                  blob: blob,
+                  name: newName,
+                  type: targetMime,
+                  origW: img.naturalWidth,
+                  origH: img.naturalHeight,
+                  newW: w,
+                  newH: h
+                });
+              }, targetMime, qualityArg);
+            } catch(ex) {
+              callback('Excecao na conversao: ' + ex.message);
+            }
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      /* ---- Add result card ---- */
+      function addResult(original, result) {
+        totalOrigBytes += original.size;
+        totalConvBytes += result.blob.size;
+        convertedResults.push(result);
+
+        var savingsPct = ((1 - result.blob.size / original.size) * 100).toFixed(1);
+        var savingsClass = parseFloat(savingsPct) >= 0 ? 'text-emerald-600' : 'text-red-500';
+        var savingsSign = parseFloat(savingsPct) >= 0 ? '-' : '+';
+        var barWidth = Math.max(5, Math.min(100, Math.abs(parseFloat(savingsPct))));
+        var barColor = parseFloat(savingsPct) >= 0 ? 'bg-emerald-500' : 'bg-red-400';
+        var thumbUrl = URL.createObjectURL(result.blob);
+        var fmtLabel = FORMAT_EXT[result.type] ? FORMAT_EXT[result.type].toUpperCase() : result.type;
+
+        var card = document.createElement('div');
+        card.className = 'bg-white rounded-xl border border-slate-200 p-3 sm:p-4 flex items-center gap-3 sm:gap-4 card-image fade-in';
+        card.innerHTML =
+          '<img src="' + thumbUrl + '" alt="" class="w-14 h-14 sm:w-16 sm:h-16 object-cover rounded-lg bg-slate-100 flex-shrink-0">' +
+          '<div class="flex-1 min-w-0">' +
+            '<div class="flex items-center gap-2 flex-wrap">' +
+              '<p class="text-sm font-medium text-slate-800 truncate">' + escapeHtml(original.name) + '</p>' +
+              '<span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-brand-50 text-brand-600">' + fmtLabel + '</span>' +
+            '</div>' +
+            '<p class="text-xs text-slate-400 mt-0.5">' +
+              formatBytes(original.size) + ' &rarr; ' + formatBytes(result.blob.size) +
+              ' <span class="' + savingsClass + ' font-bold ml-1">(' + savingsSign + Math.abs(savingsPct) + '%)</span>' +
+            '</p>' +
+            '<p class="text-[11px] text-slate-400 mt-0.5">' + result.origW + 'x' + result.origH + ' &rarr; ' + result.newW + 'x' + result.newH + ' px</p>' +
+            '<div class="w-full bg-slate-100 rounded-full h-1.5 mt-2"><div class="progress-bar ' + barColor + ' h-1.5 rounded-full" style="width:' + barWidth + '%"></div></div>' +
+          '</div>' +
+          '<div class="flex flex-col gap-1.5 flex-shrink-0">' +
+            '<button class="dl-btn bg-brand-600 text-white px-3 py-2 rounded-lg text-xs font-semibold hover:bg-brand-700 transition-colors flex items-center gap-1 cursor-pointer border-0">' +
+              '<svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>Baixar</button>' +
+          '</div>';
+        resultsList.prepend(card);
+
+        card.querySelector('.dl-btn').addEventListener('click', function() {
+          downloadBlob(result.blob, result.name);
+        });
+
+        resultsSection.classList.remove('hidden');
+        downloadAllBtn.classList.remove('hidden');
+        clearAllBtn.classList.remove('hidden');
+        updateStats();
+      }
+
+      /* ---- Download all as zip ---- */
+      downloadAllBtn.addEventListener('click', function() {
+        if (convertedResults.length === 0) return;
+        if (convertedResults.length === 1) {
+          downloadBlob(convertedResults[0].blob, convertedResults[0].name);
+          return;
+        }
+        var zip = new JSZip();
+        convertedResults.forEach(function(r) { zip.file(r.name, r.blob); });
+        zip.generateAsync({ type: 'blob' }).then(function(blob) {
+          downloadBlob(blob, 'imagens-convertidas.zip');
+        });
+      });
+
+      /* ---- Clear all ---- */
+      clearAllBtn.addEventListener('click', function() {
+        pendingFiles = [];
+        convertedResults = [];
+        totalOrigBytes = 0;
+        totalConvBytes = 0;
+        previewList.innerHTML = '';
+        resultsList.innerHTML = '';
+        previewSection.classList.add('hidden');
+        resultsSection.classList.add('hidden');
+        controlsPanel.classList.add('hidden');
+        downloadAllBtn.classList.add('hidden');
+        clearAllBtn.classList.add('hidden');
+        updateStats();
+      });
+
+      /* ---- Toast ---- */
+      function showToast(msg, type) {
+        var toast = document.createElement('div');
+        toast.className = 'fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-xl text-sm font-medium shadow-xl fade-in ' + (type === 'error' ? 'bg-red-500 text-white' : 'bg-slate-900 text-white');
+        toast.textContent = msg;
+        document.body.appendChild(toast);
+        setTimeout(function() {
+          toast.style.opacity = '0';
+          toast.style.transition = 'opacity .3s';
+          setTimeout(function() { toast.remove(); }, 300);
+        }, 3000);
+      }
+
+      /* ---- Download blob ---- */
+      function downloadBlob(blob, name) {
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function() { URL.revokeObjectURL(a.href); }, 200);
+      }
+
+      /* ---- Update stats ---- */
+      function updateStats() {
+        statCount.textContent = convertedResults.length;
+        statOriginal.textContent = formatBytes(totalOrigBytes);
+        statFinal.textContent = formatBytes(totalConvBytes);
+        var saved = totalOrigBytes - totalConvBytes;
+        var pct = totalOrigBytes > 0 ? ((saved / totalOrigBytes) * 100).toFixed(1) : '0.0';
+        statSaved.textContent = formatBytes(Math.abs(saved)) + (saved < 0 ? ' (maior)' : '');
+        totalSavedEl.textContent = convertedResults.length > 0 ? 'Economia: ' + pct + '%' : '';
+      }
+
+      /* ---- Utils ---- */
+      function formatBytes(bytes) {
+        if (bytes === 0) return '0 B';
+        var k = 1024;
+        var sizes = ['B', 'KB', 'MB', 'GB'];
+        var i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+      }
+
+      function escapeHtml(str) {
+        var div = document.createElement('div');
+        div.appendChild(document.createTextNode(str));
+        return div.innerHTML;
+      }
+
+    })();
   </script>
 </body>
 </html>
