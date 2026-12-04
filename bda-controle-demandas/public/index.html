@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Controle de Demandas Jurídicas e Administrativas — Bda Inf Amv</title>
+    <script type="module" crossorigin src="/assets/index-BDAvinculos.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-XSPMf6Qu.css">
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      (function () {
+        var MIN_OFFSET = 195;
+
+        function resize(frame, contentHeight) {
+          var minimum = Math.max(480, window.innerHeight - MIN_OFFSET);
+          frame.style.height = Math.max(minimum, contentHeight || 0) + 'px';
+        }
+
+        window.addEventListener('message', function (event) {
+          if (event.origin !== window.location.origin) return;
+          var data = event.data;
+          if (!data || data.type !== 'bda-vinculos-height') return;
+          var frames = document.querySelectorAll('iframe');
+          for (var i = 0; i < frames.length; i++) {
+            if (frames[i].contentWindow === event.source) {
+              resize(frames[i], Number(data.height) || 0);
+            }
+          }
+        });
+
+        window.addEventListener('resize', function () {
+          var frames = document.querySelectorAll('iframe');
+          for (var i = 0; i < frames.length; i++) {
+            if ((frames[i].src || '').indexOf('/vinculos.html') !== -1) {
+              resize(frames[i], 0);
+            }
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

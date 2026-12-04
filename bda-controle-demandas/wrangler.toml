@@ -1,0 +1,20 @@
+name = "bda-controle-demandas"
+main = "worker/index.ts"
+compatibility_date = "2026-12-02"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[vars]
+APP_NAME = "Controle de Demandas Jurídicas e Administrativas - Bda Inf Amv"
+DOC_AI_MODEL = "gemini-3.5-flash-lite"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "bda-controle-demandas"
+database_id = "36c7e661-1a09-4f8e-a578-7daae6c9c71c"

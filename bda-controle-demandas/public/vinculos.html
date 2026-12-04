@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vínculos — Controle de Demandas</title>
+    <link rel="stylesheet" href="/assets/vinculos.css" />
+  </head>
+  <body>
+    <header class="v-header">
+      <div class="v-brand">
+        <div class="v-crest" aria-hidden="true">ASSE<br />JUR</div>
+        <div>
+          <h1>Vínculos de Documentos, Processos e Responsáveis</h1>
+          <p>Seção de Assuntos Jurídicos / Bda Inf Amv</p>
+        </div>
+      </div>
+      <div class="v-header-actions">
+        <span id="v-user" class="v-user"></span>
+        <a href="/" class="btn btn-secondary btn-sm">Voltar ao sistema</a>
+      </div>
+    </header>
+
+    <main class="v-layout">
+      <aside class="v-sidebar card">
+        <div class="v-sidebar-head">
+          <h2>Processos</h2>
+          <span id="v-demand-count" class="chip">0</span>
+        </div>
+        <input
+          id="v-search"
+          class="input"
+          type="search"
+          placeholder="Pesquisar protocolo, assunto, OM..."
+          autocomplete="off"
+        />
+        <div id="v-demand-list" class="v-demand-list"></div>
+      </aside>
+
+      <section id="v-content" class="v-content">
+        <div class="card v-empty">Selecione um processo para gerenciar os vínculos.</div>
+      </section>
+    </main>
+
+    <div id="v-toast" class="v-toast" hidden></div>
+    <script type="module" src="/assets/vinculos.js"></script>
+  </body>
+</html>
