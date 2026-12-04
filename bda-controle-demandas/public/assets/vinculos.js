@@ -16,6 +16,8 @@ const state = {
   editing: null,
   filter: 'all',
   search: '',
+  loadingLinks: false,
+  canEdit: true,
 };
 
 const el = (id) => document.getElementById(id);
@@ -83,33 +85,7 @@ function api(path, options) {
 
 /* ---------------- boot ---------------- */
 
-function notifyEmbedHeight() {
-  if (!EMBED) return;
-  const height = Math.max(
-    document.documentElement.scrollHeight,
-    document.body.scrollHeight,
-    document.body.offsetHeight
-  );
-  try {
-    window.parent.postMessage(
-      { type: 'bda-vinculos-height', height },
-      window.location.origin
-    );
-  } catch {
-    /* iframe isolado */
-  }
-}
-
 function boot() {
-  if (EMBED) {
-    window.addEventListener('resize', notifyEmbedHeight);
-    if (typeof ResizeObserver !== 'undefined') {
-      new ResizeObserver(notifyEmbedHeight).observe(document.body);
-    }
-    notifyEmbedHeight();
-    setTimeout(notifyEmbedHeight, 300);
-  }
-
   const token = localStorage.getItem(TOKEN_KEY);
   if (!token) {
     renderLoginNotice();
@@ -117,6 +93,7 @@ function boot() {
   }
 
   const cached = readUserCache();
+  state.canEdit = !cached || cached.perfil !== 'Consulta';
   if (cached) {
     el('v-user').textContent = cached.nome + (cached.perfil ? ' · ' + cached.perfil : '');
   } else {
@@ -144,7 +121,7 @@ function renderLoginNotice() {
     <div class="card v-login-notice">
       <h2>Sessão não encontrada</h2>
       <p>Para gerenciar vínculos, entre no sistema com suas credenciais. O acesso rápido (demo) não cria sessão no servidor.</p>
-      <a class="btn btn-primary" href="/">Ir para a tela de login</a>
+      <a class="btn btn-primary" href="/" target="_top">Ir para a tela de login</a>
     </div>`;
 }
 
@@ -168,6 +145,12 @@ async function loadInitial() {
     el('v-demand-count').textContent = state.demands.length;
     renderSidebar();
     renderMain();
+
+    const requested = new URLSearchParams(window.location.search).get('demand');
+    if (requested) {
+      const found = state.demands.find((item) => item.id === requested);
+      if (found) await selectDemand(found, { updateUrl: false });
+    }
   } catch (error) {
     if (error.status === 401) {
       renderLoginNotice();
@@ -239,9 +222,19 @@ function renderMain() {
     return;
   }
 
-  content.innerHTML = demandHeadHtml(demand) + formCardHtml(demand) + linksCardHtml();
-  bindForm(demand);
+  content.innerHTML = demandHeadHtml(demand)
+    + (state.canEdit ? formCardHtml(demand) : readOnlyHtml())
+    + linksCardHtml();
+  if (state.canEdit) bindForm(demand);
   renderLinks();
+}
+
+function readOnlyHtml() {
+  return `
+    <div class="card v-readonly">
+      <strong>Perfil de consulta</strong>
+      <p>Você pode visualizar os vínculos deste processo, mas não criar, editar ou excluir.</p>
+    </div>`;
 }
 
 function demandHeadHtml(d) {
@@ -579,7 +572,7 @@ function bindForm(demand) {
       }
       state.editing = null;
       await loadLinks(demand.id);
-      renderMain();
+      if (state.current) renderMain();
     } catch (error) {
       if (error.status === 401) {
         renderLoginNotice();
@@ -632,12 +625,16 @@ function linksCardHtml() {
 async function loadLinks(demandId) {
   try {
     const body = await api('/api/links?demand_id=' + encodeURIComponent(demandId) + '&limit=500');
+    if (!state.current || state.current.id !== demandId) return;
     state.links = body.data || body.links || [];
   } catch (error) {
     if (error.status === 401) {
+      state.current = null;
+      state.links = [];
       renderLoginNotice();
       return;
     }
+    if (!state.current || state.current.id !== demandId) return;
     state.links = [];
     toast(error.message, true);
   }
@@ -646,6 +643,20 @@ async function loadLinks(demandId) {
 function renderLinks() {
   const list = el('v-link-list');
   if (!list) return;
+
+  if (state.loadingLinks) {
+    el('v-filters').innerHTML = '';
+    list.innerHTML = '<div class="v-empty"><strong>Carregando vínculos...</strong>Aguarde enquanto buscamos os vínculos deste processo.</div>';
+    return;
+  }
+
+  const types = [];
+  for (const link of state.links) {
+    if (!types.includes(link.tipoVinculo)) types.push(link.tipoVinculo);
+  }
+  if (state.filter !== 'all' && !types.includes(state.filter)) {
+    state.filter = 'all';
+  }
 
   renderFilters();
 
@@ -716,10 +727,11 @@ function linkHtml(link) {
 
       <div class="v-link-foot">
         <span class="v-resp">${link.responsavelNome ? '👤 ' + escapeHtml(link.responsavelNome) : 'Sem responsável definido'}</span>
+        ${state.canEdit ? `
         <div class="v-link-actions">
           <button type="button" class="btn btn-secondary btn-sm" data-action="edit" data-id="${escapeHtml(link.id)}">Editar</button>
           <button type="button" class="btn btn-danger btn-sm" data-action="delete" data-id="${escapeHtml(link.id)}">Excluir</button>
-        </div>
+        </div>` : ''}
       </div>
     </div>`;
 }
@@ -731,6 +743,45 @@ el('v-search').addEventListener('input', (event) => {
   renderSidebar();
 });
 
+async function selectDemand(demand, options) {
+  const opts = options || {};
+  state.current = demand;
+  state.editing = null;
+  state.filter = 'all';
+  state.links = [];
+  state.loadingLinks = true;
+
+  if (opts.updateUrl !== false) syncDemandParam(demand.id);
+
+  renderSidebar();
+  renderMain();
+
+  if (EMBED && window.innerWidth <= 980) {
+    const content = el('v-content');
+    if (content) content.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  await loadLinks(demand.id);
+  state.loadingLinks = false;
+
+  if (state.current && state.current.id === demand.id) {
+    if (el('v-link-list')) renderLinks();
+    else renderMain();
+  }
+}
+
+function syncDemandParam(id) {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (id) params.set('demand', id);
+    else params.delete('demand');
+    const query = params.toString();
+    history.replaceState(null, '', window.location.pathname + (query ? '?' + query : ''));
+  } catch {
+    /* histórico indisponível */
+  }
+}
+
 el('v-demand-list').addEventListener('click', async (event) => {
   const button = event.target.closest('[data-demand-id]');
   if (!button) return;
@@ -739,18 +790,12 @@ el('v-demand-list').addEventListener('click', async (event) => {
   const demand = state.demands.find((item) => item.id === id);
   if (!demand) return;
 
-  state.current = demand;
-  state.editing = null;
-  state.filter = 'all';
-  renderSidebar();
-  renderMain();
-  await loadLinks(demand.id);
-  renderMain();
+  await selectDemand(demand);
 });
 
 el('v-content').addEventListener('click', async (event) => {
   const button = event.target.closest('[data-action]');
-  if (!button) return;
+  if (!button || !state.canEdit) return;
 
   const id = button.getAttribute('data-id');
   const action = button.getAttribute('data-action');
@@ -772,8 +817,10 @@ el('v-content').addEventListener('click', async (event) => {
     try {
       await api('/api/links/' + encodeURIComponent(id), { method: 'DELETE' });
       toast('Vínculo excluído.');
-      if (state.current) await loadLinks(state.current.id);
-      renderMain();
+      if (state.current) {
+        await loadLinks(state.current.id);
+        if (state.current) renderMain();
+      }
     } catch (error) {
       if (error.status === 401) {
         renderLoginNotice();

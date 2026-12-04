@@ -20,6 +20,19 @@ Módulo de vínculos entre documentos, processos, partes e responsáveis do sist
 > Se o frontend for regerado a partir do código original, a aba precisa ser
 > adicionada novamente e o `index.html` deve apontar para o novo bundle.
 
+## Comportamento da aba
+
+- O painel ajusta a altura ao conteúdo e, ao entrar ou sair da aba, a página
+  volta ao topo; a navegação rola automaticamente para mostrar a aba ativa.
+- Perfil `Consulta` vê os vínculos em modo somente leitura: o formulário e os
+  botões de editar/excluir não aparecem.
+- A URL aceita `?demand=<id>` para abrir um processo diretamente
+  (ex.: `/vinculos.html?demand=dem-...`). Ao selecionar um processo na aba, o
+  parâmetro é atualizado sem recarregar a página.
+- A troca de processo mostra o estado "Carregando vínculos..." e ignora
+  respostas atrasadas de processos anteriores.
+- Filtros voltam para "Todos" quando o tipo filtrado deixa de existir.
+
 ## Tipos de vínculo
 
 Cada vínculo liga uma **origem** a um **destino**. Os tipos de entidade aceitos são:
