@@ -453,11 +453,11 @@ async function validateEntity(env: Env, demand: DemandRow, entity: EntityRef): P
   }
 
   if (entity.tipo === 'attachment') {
-    return parseJsonArray(demand.anexos).some((item: { id?: string }) => item?.id === entity.id);
+    return (parseJsonArray(demand.anexos) as { id?: string }[]).some((item) => item?.id === entity.id);
   }
 
   if (entity.tipo === 'party') {
-    return parseJsonArray(demand.partes_envolvidas).some((item: { id?: string }) => item?.id === entity.id);
+    return (parseJsonArray(demand.partes_envolvidas) as { id?: string }[]).some((item) => item?.id === entity.id);
   }
 
   return false;

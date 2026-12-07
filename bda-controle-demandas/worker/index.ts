@@ -10,6 +10,8 @@ import { handleModels } from './handlers/models';
 import { handleAudit } from './handlers/audit';
 import { handleLinks } from './handlers/links';
 import { handleUsers } from './handlers/users';
+import { handleDashboardSummary } from './handlers/dashboard';
+import { HttpError, errorJson, withRuntimeHeaders } from './lib/http';
 
 export interface Env {
   ASSETS: Fetcher;
@@ -33,119 +35,152 @@ export interface AuthUser {
 export function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
   });
 }
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
-    const { pathname } = url;
+    const requestId = crypto.randomUUID();
 
     try {
-      // Health check
-      if (pathname === '/api/health' && request.method === 'GET') {
-        return handleHealth(env);
-      }
-
-      // Auth routes
-      if (pathname.startsWith('/api/auth/')) {
-        return await handleAuth(request, env);
-      }
-
-      // Protected routes - require authentication
-      const authResult = await requireAuth(request, env);
-      if (authResult instanceof Response) {
-        return authResult; // Unauthorized response
-      }
-      const { user } = authResult;
-
-      // Demands routes
-      if (pathname.startsWith('/api/demands')) {
-        return await handleDemands(request, env, user);
-      }
-
-      // OM routes
-      if (pathname.startsWith('/api/oms')) {
-        return await handleOms(request, env, user);
-      }
-
-      // Response Models routes
-      if (pathname.startsWith('/api/models')) {
-        return await handleModels(request, env, user);
-      }
-
-      // Audit routes
-      if (pathname.startsWith('/api/audit')) {
-        return await handleAudit(request, env, user);
-      }
-
-      // Vínculos entre documentos, processos, partes e responsáveis
-      if (pathname.startsWith('/api/links')) {
-        return await handleLinks(request, env, user);
-      }
-
-      // Lista de usuários (responsáveis)
-      if (pathname === '/api/users' && request.method === 'GET') {
-        return await handleUsers(request, env, user);
-      }
-
-      // AI Document Analysis
-      if (pathname === '/api/analyze-document' && request.method === 'POST') {
-        return await handleAnalyzeDocument(request, env);
-      }
-
-      // AI Draft Generation
-      if (pathname === '/api/generate-draft' && request.method === 'POST') {
-        return await handleGenerateDraft(request, env);
-      }
-
-      // AI Text Review (new feature)
-      if (pathname === '/api/review-text' && request.method === 'POST') {
-        return await handleReviewText(request, env);
-      }
-
-      if (pathname.startsWith('/api/')) {
-        return jsonResponse({ error: 'Rota de API não encontrada.' }, 404);
-      }
-
-      return await env.ASSETS.fetch(request);
+      const response = await routeRequest(request, env);
+      return withRuntimeHeaders(response, requestId);
     } catch (err) {
+      if (err instanceof HttpError) {
+        return withRuntimeHeaders(
+          errorJson(err.message, err.status, err.code, requestId),
+          requestId
+        );
+      }
+
+      const url = new URL(request.url);
       console.error(
         JSON.stringify({
           event: 'worker_unhandled_error',
-          pathname,
+          requestId,
+          pathname: url.pathname,
           method: request.method,
           error: err instanceof Error ? err.message : String(err),
         })
       );
-      return jsonResponse({ error: 'Erro interno no Worker.' }, 500);
+      return withRuntimeHeaders(
+        errorJson('Erro interno no Worker.', 500, 'internal_error', requestId),
+        requestId
+      );
     }
   },
 } satisfies ExportedHandler<Env>;
+
+async function routeRequest(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const { pathname } = url;
+
+  // Health check (inclui verificação do D1)
+  if (pathname === '/api/health' && request.method === 'GET') {
+    return await handleHealth(env);
+  }
+
+  // Auth routes
+  if (pathname.startsWith('/api/auth/')) {
+    return await handleAuth(request, env);
+  }
+
+  // Conteúdo estático (público). O HTML raiz passa pelo Worker para receber
+  // os cabeçalhos de segurança; o restante é servido direto pelos assets.
+  if (!pathname.startsWith('/api/')) {
+    if (pathname === '/' || pathname === '/index.html') {
+      const assetUrl = new URL(url);
+      assetUrl.pathname = '/index.html';
+      return await env.ASSETS.fetch(
+        new Request(assetUrl.toString(), { method: request.method, headers: request.headers })
+      );
+    }
+    return await env.ASSETS.fetch(request);
+  }
+
+  // Protected routes - require authentication
+  const user = await requireAuth(request, env);
+
+  // Dashboard summary (cards de triagem)
+  if (pathname === '/api/dashboard/summary' && request.method === 'GET') {
+    return await handleDashboardSummary(request, env, user);
+  }
+
+  // Demands routes
+  if (pathname.startsWith('/api/demands')) {
+    return await handleDemands(request, env, user);
+  }
+
+  // OM routes
+  if (pathname.startsWith('/api/oms')) {
+    return await handleOms(request, env, user);
+  }
+
+  // Response Models routes
+  if (pathname.startsWith('/api/models')) {
+    return await handleModels(request, env, user);
+  }
+
+  // Audit routes
+  if (pathname.startsWith('/api/audit')) {
+    return await handleAudit(request, env, user);
+  }
+
+  // Vínculos entre documentos, processos, partes e responsáveis
+  if (pathname.startsWith('/api/links')) {
+    return await handleLinks(request, env, user);
+  }
+
+  // Lista de usuários (responsáveis)
+  if (pathname === '/api/users' && request.method === 'GET') {
+    return await handleUsers(request, env, user);
+  }
+
+  // AI Document Analysis
+  if (pathname === '/api/analyze-document' && request.method === 'POST') {
+    return await handleAnalyzeDocument(request, env);
+  }
+
+  // AI Draft Generation
+  if (pathname === '/api/generate-draft' && request.method === 'POST') {
+    return await handleGenerateDraft(request, env);
+  }
+
+  // AI Text Review (new feature)
+  if (pathname === '/api/review-text' && request.method === 'POST') {
+    return await handleReviewText(request, env);
+  }
+
+  if (pathname.startsWith('/api/')) {
+    throw new HttpError(404, 'Rota de API não encontrada.', 'route_not_found');
+  }
+
+  return await env.ASSETS.fetch(request);
+}
 
 // Authentication middleware
 async function requireAuth(
   request: Request,
   env: Env
-): Promise<{ user: AuthUser } | Response> {
+): Promise<AuthUser> {
   const authHeader = request.headers.get('Authorization');
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return jsonResponse({ error: 'Não autenticado. Faça login para continuar.' }, 401);
+    throw new HttpError(401, 'Não autenticado. Faça login para continuar.', 'unauthorized');
   }
 
   const token = authHeader.slice(7);
   const session = await validateSession(token, env);
   if (!session) {
-    return jsonResponse({ error: 'Sessão inválida ou expirada.' }, 401);
+    throw new HttpError(401, 'Sessão inválida ou expirada.', 'session_expired');
   }
 
   const user = await getUserById(session.user_id, env);
   if (!user || !user.ativo) {
-    return jsonResponse({ error: 'Usuário não encontrado ou inativo.' }, 401);
+    throw new HttpError(401, 'Usuário não encontrado ou inativo.', 'unauthorized');
   }
 
-  return { user };
+  return user;
 }
 
 async function validateSession(token: string, env: Env): Promise<{ user_id: string } | null> {

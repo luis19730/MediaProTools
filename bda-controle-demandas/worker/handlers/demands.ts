@@ -2,11 +2,22 @@ import { jsonResponse } from '../index';
 import type { Env, AuthUser } from '../index';
 import { DEFAULT_OMS_AEROMOVEIS } from '../../shared/omsAeromoveis';
 import type { Demand, DemandStatus, DemandPriority, DemandType, UserRole } from '../../shared/types';
+import { situacaoPrazo, todayIso } from '../../shared/deadlines';
+import { pagination } from '../lib/http';
+import { demandScope } from '../lib/scope';
+
+const TERMINAL_STATUSES = `('Concluída', 'Arquivada')`;
 
 export async function handleDemands(request: Request, env: Env, user: AuthUser): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname.replace('/api/demands', '');
   const method = request.method;
+
+  // GET /api/demands/export.csv - Exporta o resultado filtrado
+  // (precisa vir antes da rota /:id)
+  if (path === '/export.csv' && method === 'GET') {
+    return await handleExportCsv(request, env, user);
+  }
 
   // GET /api/demands - List all demands (with filters)
   if (path === '' && method === 'GET') {
@@ -33,13 +44,13 @@ export async function handleDemands(request: Request, env: Env, user: AuthUser):
   // DELETE /api/demands/:id - Delete demand (soft delete)
   if (path.startsWith('/') && path.length > 1 && method === 'DELETE') {
     const id = path.slice(1);
-    return await handleDeleteDemand(id, env, user);
+    return await handleDeleteDemand(id, request, env, user);
   }
 
   // POST /api/demands/:id/restore - Restore deleted demand
   if (path.startsWith('/') && path.endsWith('/restore') && method === 'POST') {
     const id = path.slice(1, -'/restore'.length);
-    return await handleRestoreDemand(id, env, user);
+    return await handleRestoreDemand(id, request, env, user);
   }
 
   return jsonResponse({ error: 'Rota de demandas não encontrada.' }, 404);
@@ -47,78 +58,27 @@ export async function handleDemands(request: Request, env: Env, user: AuthUser):
 
 async function handleListDemands(request: Request, env: Env, user: AuthUser): Promise<Response> {
   const url = new URL(request.url);
-  const searchParams = url.searchParams;
+  const query = buildDemandQuery(url, user);
+  const hoje = todayIso();
 
-  // Parse filters
-  const filters = {
-    status: searchParams.get('status') || undefined,
-    tipo: searchParams.get('tipo') || undefined,
-    prioridade: searchParams.get('prioridade') || undefined,
-    om_origem_id: searchParams.get('om_origem_id') || undefined,
-    responsavel_interno: searchParams.get('responsavel_interno') || undefined,
-    search: searchParams.get('search') || undefined,
-    include_deleted: searchParams.get('include_deleted') === 'true',
-    limit: parseInt(searchParams.get('limit') || '50', 10),
-    offset: parseInt(searchParams.get('offset') || '0', 10),
-    sort: searchParams.get('sort') || 'updated_at',
-    order: searchParams.get('order') || 'DESC',
-  };
-
-  // Build query
-  let whereClause = 'WHERE 1=1';
-  const params: (string | number)[] = [];
-
-  if (!filters.include_deleted) {
-    whereClause += ' AND deleted_at IS NULL';
-  }
-
-  if (filters.status) {
-    whereClause += ' AND status = ?';
-    params.push(filters.status);
-  }
-  if (filters.tipo) {
-    whereClause += ' AND tipo = ?';
-    params.push(filters.tipo);
-  }
-  if (filters.prioridade) {
-    whereClause += ' AND prioridade = ?';
-    params.push(filters.prioridade);
-  }
-  if (filters.om_origem_id) {
-    whereClause += ' AND om_origem_id = ?';
-    params.push(filters.om_origem_id);
-  }
-  if (filters.responsavel_interno) {
-    whereClause += ' AND responsavel_interno LIKE ?';
-    params.push(`%${filters.responsavel_interno}%`);
-  }
-  if (filters.search) {
-    whereClause += ` AND (protocolo_nup LIKE ? OR assunto LIKE ? OR resumo LIKE ? OR orgao_demandante LIKE ?)`;
-    const searchTerm = `%${filters.search}%`;
-    params.push(searchTerm, searchTerm, searchTerm, searchTerm);
-  }
-
-  // Consulta permission: users with 'Consulta' can only see their own demands
-  if (user.perfil === 'Consulta') {
-    whereClause += ` AND (responsavel_interno = ? OR created_by = ?)`;
-    params.push(user.nome, user.id);
-  }
-
-  const validSortColumns = ['created_at', 'updated_at', 'data_limite_fatal', 'prioridade', 'status', 'protocolo_nup'];
-  const sortColumn = validSortColumns.includes(filters.sort) ? filters.sort : 'updated_at';
-  const order = filters.order.toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
-
-  // Count total
   const countResult = await env.DB.prepare(
-    `SELECT COUNT(*) as total FROM demands ${whereClause}`
-  ).bind(...params).first<{ total: number }>();
+    `SELECT COUNT(*) as total FROM demands ${query.whereClause}`
+  ).bind(...query.params).first<{ total: number }>();
 
-  // Fetch demands
   const demandsResult = await env.DB.prepare(
-    `SELECT * FROM demands ${whereClause} ORDER BY ${sortColumn} ${order} LIMIT ? OFFSET ?`
-  ).bind(...params, filters.limit, filters.offset).all<DemandRow>();
+    `SELECT * FROM demands ${query.whereClause} ORDER BY ${query.sortColumn} ${query.order} LIMIT ? OFFSET ?`
+  ).bind(...query.params, query.limit, query.offset).all<DemandRow>();
 
-  const demands = demandsResult.results.map(row => parseDemandRow(row));
+  const demands = demandsResult.results.map((row) => {
+    const demand = parseDemandRow(row);
+    const prazo = situacaoPrazo(demand.status, demand.dataLimiteFatal, hoje);
+    return {
+      ...demand,
+      situacaoPrazo: prazo.situacao,
+      diasRestantes: prazo.diasRestantes,
+      prazoRotulo: prazo.rotulo,
+    };
+  });
 
   // `data` mantém compatibilidade com o cliente React (que lê response.data),
   // enquanto `demands` é o nome usado internamente pela API.
@@ -126,8 +86,193 @@ async function handleListDemands(request: Request, env: Env, user: AuthUser): Pr
     data: demands,
     demands,
     total: countResult?.total || 0,
-    limit: filters.limit,
-    offset: filters.offset,
+    limit: query.limit,
+    offset: query.offset,
+    hoje,
+  });
+}
+
+interface DemandQuery {
+  whereClause: string;
+  params: (string | number)[];
+  limit: number;
+  offset: number;
+  sortColumn: string;
+  order: 'ASC' | 'DESC';
+}
+
+function buildDemandQuery(
+  url: URL,
+  user: AuthUser,
+  options: { defaultLimit?: number; maxLimit?: number } = {}
+): DemandQuery {
+  const searchParams = url.searchParams;
+  const { limit, offset } = pagination(url, options.defaultLimit ?? 50, options.maxLimit ?? 200);
+  const hoje = todayIso();
+
+  let whereClause = 'WHERE 1=1';
+  const params: (string | number)[] = [];
+
+  const includeDeleted = searchParams.get('include_deleted') === 'true';
+  if (!includeDeleted) {
+    whereClause += ' AND deleted_at IS NULL';
+  }
+
+  const status = searchParams.get('status');
+  if (status) {
+    whereClause += ' AND status = ?';
+    params.push(status);
+  }
+
+  // Grupos de status usados pelos cards do painel.
+  const grupo = searchParams.get('grupo');
+  if (grupo === 'abertas') {
+    whereClause += ` AND status NOT IN ${TERMINAL_STATUSES}`;
+  } else if (grupo === 'aguardando') {
+    whereClause += ` AND status IN ('Aguardando minuta', 'Em revisão')`;
+  } else if (grupo === 'concluidas') {
+    whereClause += ` AND status IN ${TERMINAL_STATUSES}`;
+  }
+
+  const tipo = searchParams.get('tipo');
+  if (tipo) {
+    whereClause += ' AND tipo = ?';
+    params.push(tipo);
+  }
+
+  const prioridade = searchParams.get('prioridade');
+  if (prioridade) {
+    whereClause += ' AND prioridade = ?';
+    params.push(prioridade);
+  }
+
+  const omOrigemId = searchParams.get('om_origem_id');
+  if (omOrigemId) {
+    whereClause += ' AND om_origem_id = ?';
+    params.push(omOrigemId);
+  }
+
+  const omOrigemNome = searchParams.get('om_origem_nome');
+  if (omOrigemNome) {
+    whereClause += ' AND om_origem_nome = ?';
+    params.push(omOrigemNome);
+  }
+
+  const responsavelInterno = searchParams.get('responsavel_interno');
+  if (responsavelInterno) {
+    whereClause += ' AND responsavel_interno LIKE ?';
+    params.push(`%${responsavelInterno}%`);
+  }
+
+  // `q` é o nome curto usado pela UI; `search` é mantido por compatibilidade.
+  const search = searchParams.get('search') || searchParams.get('q');
+  if (search) {
+    whereClause += ` AND (protocolo_nup LIKE ? OR assunto LIKE ? OR resumo LIKE ? OR orgao_demandante LIKE ? OR responsavel_interno LIKE ?)`;
+    const term = `%${search}%`;
+    params.push(term, term, term, term, term);
+  }
+
+  // Faixa de prazo (calculada no fuso de Brasília, nunca no cliente).
+  const prazo = searchParams.get('prazo');
+  if (prazo === 'vencidas') {
+    whereClause += ` AND status NOT IN ${TERMINAL_STATUSES} AND data_limite_fatal IS NOT NULL AND date(data_limite_fatal) < date(?)`;
+    params.push(hoje);
+  } else if (prazo === 'hoje') {
+    whereClause += ` AND status NOT IN ${TERMINAL_STATUSES} AND date(data_limite_fatal) = date(?)`;
+    params.push(hoje);
+  } else if (prazo === '48h') {
+    whereClause += ` AND status NOT IN ${TERMINAL_STATUSES} AND date(data_limite_fatal) BETWEEN date(?) AND date(?, '+2 days')`;
+    params.push(hoje);
+  } else if (prazo === '7d') {
+    whereClause += ` AND status NOT IN ${TERMINAL_STATUSES} AND date(data_limite_fatal) BETWEEN date(?) AND date(?, '+7 days')`;
+    params.push(hoje);
+  } else if (prazo === 'sem_prazo') {
+    whereClause += ` AND status NOT IN ${TERMINAL_STATUSES} AND data_limite_fatal IS NULL`;
+  }
+
+  // Consulta permission: só enxerga as próprias demandas (ou as que criou).
+  const scope = demandScope(user);
+  whereClause += scope.clause;
+  params.push(...scope.params);
+
+  const validSortColumns = ['created_at', 'updated_at', 'data_limite_fatal', 'prioridade', 'status', 'protocolo_nup'];
+  const requestedSort = searchParams.get('sort') || 'updated_at';
+  const sortColumn = validSortColumns.includes(requestedSort) ? requestedSort : 'updated_at';
+  const order: 'ASC' | 'DESC' = (searchParams.get('order') || 'DESC').toUpperCase() === 'ASC' ? 'ASC' : 'DESC';
+
+  return { whereClause, params, limit, offset, sortColumn, order };
+}
+
+function csvCell(value: unknown): string {
+  let text = value === null || value === undefined ? '' : String(value);
+  // Evita injeção de fórmula ao abrir no Excel/LibreOffice.
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+async function handleExportCsv(request: Request, env: Env, user: AuthUser): Promise<Response> {
+  const url = new URL(request.url);
+  const query = buildDemandQuery(url, user, { defaultLimit: 10_000, maxLimit: 10_000 });
+  const hoje = todayIso();
+
+  const result = await env.DB.prepare(
+    `SELECT * FROM demands ${query.whereClause} ORDER BY ${query.sortColumn} ${query.order} LIMIT ?`
+  ).bind(...query.params, query.limit).all<DemandRow>();
+
+  const header = [
+    'Protocolo/NUP',
+    'Tipo',
+    'Status',
+    'Prioridade',
+    'OM de Origem',
+    'Órgão Demandante',
+    'Assunto',
+    'Responsável',
+    'Entrada',
+    'Prazo de Revisão',
+    'Prazo Fatal',
+    'Dias Restantes',
+    'Situação do Prazo',
+    'Destinatário Final',
+    'Atualizado em',
+  ];
+
+  const lines = [header.map(csvCell).join(';')];
+
+  for (const row of result.results) {
+    const demand = parseDemandRow(row);
+    const prazo = situacaoPrazo(demand.status, demand.dataLimiteFatal, hoje);
+    lines.push(
+      [
+        demand.protocoloNup,
+        demand.tipo,
+        demand.status,
+        demand.prioridade,
+        demand.omOrigemNome,
+        demand.orgaoDemandante,
+        demand.assunto,
+        demand.responsavelInterno,
+        demand.dataEntrada,
+        demand.prazoInternoRevisao || '',
+        demand.dataLimiteFatal || '',
+        prazo.diasRestantes ?? '',
+        prazo.rotulo,
+        demand.destinatarioFinal,
+        demand.atualizadoEm,
+      ]
+        .map(csvCell)
+        .join(';')
+    );
+  }
+
+  const body = '\uFEFF' + lines.join('\r\n');
+
+  return new Response(body, {
+    headers: {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="demandas-${hoje}.csv"`,
+      'Cache-Control': 'no-store',
+    },
   });
 }
 
@@ -181,7 +326,7 @@ async function handleCreateDemand(request: Request, env: Env, user: AuthUser): P
     resumo: body.resumo || '',
     responsavelInterno: body.responsavelInterno || user.nome,
     destinatarioFinal: body.destinatarioFinal || '',
-    dataEntrada: body.dataEntrada || now.slice(0, 10),
+    dataEntrada: body.dataEntrada || todayIso(),
     prazoInternoRevisao: body.prazoInternoRevisao || undefined,
     dataLimiteFatal: body.dataLimiteFatal || undefined,
     partesEnvolvidas: body.partesEnvolvidas || [],
@@ -245,7 +390,7 @@ async function handleCreateDemand(request: Request, env: Env, user: AuthUser): P
     entidade: 'demand',
     entidade_id: id,
     detalhes: JSON.stringify({ protocolo: demand.protocoloNup, assunto: demand.assunto }),
-  });
+  }, request);
 
   return jsonResponse({ demand }, 201);
 }
@@ -339,7 +484,7 @@ async function handleUpdateDemand(id: string, request: Request, env: Env, user: 
     tipo: body.tipo ?? existing.tipo,
     status: body.status ?? existing.status,
     prioridade: body.prioridade ?? existing.prioridade,
-    omOrigemId: body.omOrigemId ?? existing.omOrigemId ?? null,
+    omOrigemId: body.omOrigemId ?? existing.omOrigemId ?? undefined,
     omOrigemNome: body.omOrigemNome ?? existing.omOrigemNome ?? '',
     orgaoDemandante: body.orgaoDemandante ?? existing.orgaoDemandante ?? '',
     assunto: (body.assunto ?? existing.assunto).trim(),
@@ -347,8 +492,8 @@ async function handleUpdateDemand(id: string, request: Request, env: Env, user: 
     responsavelInterno: body.responsavelInterno ?? existing.responsavelInterno,
     destinatarioFinal: body.destinatarioFinal ?? existing.destinatarioFinal ?? '',
     dataEntrada: body.dataEntrada ?? existing.dataEntrada,
-    prazoInternoRevisao: body.prazoInternoRevisao ?? existing.prazoInternoRevisao ?? null,
-    dataLimiteFatal: body.dataLimiteFatal ?? existing.dataLimiteFatal ?? null,
+    prazoInternoRevisao: body.prazoInternoRevisao ?? existing.prazoInternoRevisao ?? undefined,
+    dataLimiteFatal: body.dataLimiteFatal ?? existing.dataLimiteFatal ?? undefined,
     partesEnvolvidas: Array.isArray(body.partesEnvolvidas) ? body.partesEnvolvidas : existing.partesEnvolvidas,
     anexos: Array.isArray(body.anexos) ? body.anexos : existing.anexos,
     linksDrive: Array.isArray(body.linksDrive) ? body.linksDrive : existing.linksDrive,
@@ -416,12 +561,12 @@ async function handleUpdateDemand(id: string, request: Request, env: Env, user: 
     entidade: 'demand',
     entidade_id: id,
     detalhes: JSON.stringify({ protocolo: updated.protocoloNup, fields: Object.keys(body) }),
-  });
+  }, request);
 
   return jsonResponse({ demand: updated });
 }
 
-async function handleDeleteDemand(id: string, env: Env, user: AuthUser): Promise<Response> {
+async function handleDeleteDemand(id: string, request: Request, env: Env, user: AuthUser): Promise<Response> {
   if (user.perfil !== 'Gestor / Chefia') {
     return jsonResponse({ error: 'Apenas Gestor / Chefia pode excluir demandas.' }, 403);
   }
@@ -452,12 +597,12 @@ async function handleDeleteDemand(id: string, env: Env, user: AuthUser): Promise
     entidade: 'demand',
     entidade_id: id,
     detalhes: JSON.stringify({ protocolo: existingRow.protocolo_nup }),
-  });
+  }, request);
 
   return jsonResponse({ ok: true, message: 'Demanda excluída (soft delete).' });
 }
 
-async function handleRestoreDemand(id: string, env: Env, user: AuthUser): Promise<Response> {
+async function handleRestoreDemand(id: string, request: Request, env: Env, user: AuthUser): Promise<Response> {
   if (user.perfil !== 'Gestor / Chefia') {
     return jsonResponse({ error: 'Apenas Gestor / Chefia pode restaurar demandas.' }, 403);
   }
@@ -488,7 +633,7 @@ async function handleRestoreDemand(id: string, env: Env, user: AuthUser): Promis
     entidade: 'demand',
     entidade_id: id,
     detalhes: JSON.stringify({ protocolo: existingRow.protocolo_nup }),
-  });
+  }, request);
 
   return jsonResponse({ ok: true, message: 'Demanda restaurada com sucesso.' });
 }
@@ -558,10 +703,12 @@ async function logAudit(env: Env, data: {
   entidade: string;
   entidade_id?: string;
   detalhes?: string;
-}): Promise<void> {
+}, request?: Request): Promise<void> {
   try {
+    const ip = request?.headers.get('CF-Connecting-IP') ?? null;
+    const ua = request?.headers.get('User-Agent')?.slice(0, 512) ?? null;
     await env.DB.prepare(
-      `INSERT INTO audit_log (id, usuario_id, usuario_nome, usuario_perfil, acao, entidade, entidade_id, detalhes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO audit_log (id, usuario_id, usuario_nome, usuario_perfil, acao, entidade, entidade_id, detalhes, ip_address, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).bind(
       crypto.randomUUID(),
       data.usuario_id,
@@ -570,7 +717,9 @@ async function logAudit(env: Env, data: {
       data.acao,
       data.entidade,
       data.entidade_id || null,
-      data.detalhes || null
+      data.detalhes || null,
+      ip,
+      ua
     ).run();
   } catch (err) {
     console.error('Audit log error:', err);

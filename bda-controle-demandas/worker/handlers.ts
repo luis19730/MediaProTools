@@ -14,6 +14,7 @@ import type {
 
 export interface WorkerRuntimeEnv {
   ASSETS: Fetcher;
+  DB?: D1Database;
   APP_NAME?: string;
   DOC_AI_MODEL?: string;
   DOC_AI_API_KEY?: string;
@@ -39,15 +40,36 @@ function parseJsonSafe(raw: string): Record<string, unknown> | null {
   }
 }
 
-export function handleHealth(env: WorkerRuntimeEnv): Response {
-  return jsonResponse({
-    ok: true,
-    runtime: 'cloudflare-workers',
-    service: env.APP_NAME || 'Controle de Demandas Jurídicas e Administrativas - Bda Inf Amv',
-    cloudflareSecretConfigured: Boolean(env.DOC_AI_API_KEY && env.DOC_AI_API_KEY.trim().length > 0),
-    model: env.DOC_AI_MODEL || 'gemini-2.5-flash',
-    timestamp: new Date().toISOString(),
-  });
+export async function handleHealth(env: WorkerRuntimeEnv): Promise<Response> {
+  let database: 'ok' | 'error' = 'error';
+  let databaseError: string | undefined;
+
+  try {
+    if (env.DB) {
+      await env.DB.prepare('SELECT 1').first();
+      database = 'ok';
+    } else {
+      databaseError = 'Binding D1 (DB) não configurado.';
+    }
+  } catch (err) {
+    databaseError = err instanceof Error ? err.message : String(err);
+  }
+
+  const ok = database === 'ok';
+
+  return jsonResponse(
+    {
+      ok,
+      runtime: 'cloudflare-workers',
+      service: env.APP_NAME || 'Controle de Demandas Jurídicas e Administrativas - Bda Inf Amv',
+      database,
+      ...(databaseError ? { databaseError } : {}),
+      cloudflareSecretConfigured: Boolean(env.DOC_AI_API_KEY && env.DOC_AI_API_KEY.trim().length > 0),
+      model: env.DOC_AI_MODEL || 'gemini-2.5-flash',
+      timestamp: new Date().toISOString(),
+    },
+    ok ? 200 : 503
+  );
 }
 
 interface AnalyzeRequestBody {
