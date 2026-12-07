@@ -899,6 +899,15 @@ button.kpi-card.is-active {
     display: none !important;
   }
 
+  /* Relatórios: os indicadores e as tabelas são o conteúdo útil da impressão. */
+  .report-controls {
+    display: none !important;
+  }
+
+  .report-kpis {
+    display: grid !important;
+  }
+
   .main-container {
     padding: 0;
     max-width: none;

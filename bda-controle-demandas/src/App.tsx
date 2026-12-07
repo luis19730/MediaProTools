@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  BarChart3,
   BellRing,
   Building2,
   FileSignature,
@@ -46,6 +47,7 @@ import {
 import { AsseJurLogo } from './components/BrasaoBdaAmv';
 import { LoginScreen } from './components/LoginScreen';
 import { DashboardTab } from './components/DashboardTab';
+import { ReportsTab } from './components/ReportsTab';
 import { AlertsCenterTab } from './components/AlertsCenterTab';
 import { DraftsHubTab } from './components/DraftsHubTab';
 import { OmsTableTab } from './components/OmsTableTab';
@@ -54,7 +56,7 @@ import { SmartReaderPanel } from './components/SmartReaderPanel';
 import { DemandDetailModal } from './components/DemandDetailModal';
 import { ModelsLibraryTab } from './components/ModelsLibraryTab';
 
-type AppTab = 'dashboard' | 'demandas' | 'alertas' | 'minutas' | 'oms' | 'vinculos' | 'modelos' | 'usuarios';
+type AppTab = 'dashboard' | 'demandas' | 'alertas' | 'relatorios' | 'minutas' | 'oms' | 'vinculos' | 'modelos' | 'usuarios';
 
 interface UserData {
   id: string;
@@ -452,6 +454,13 @@ export function App() {
             </button>
             <button
               type="button"
+              className={`nav-tab ${activeTab === 'relatorios' ? 'active' : ''}`}
+              onClick={() => setActiveTab('relatorios')}
+            >
+              <BarChart3 size={16} /> Relatórios
+            </button>
+            <button
+              type="button"
               className={`nav-tab ${activeTab === 'minutas' ? 'active' : ''}`}
               onClick={() => setActiveTab('minutas')}
             >
@@ -542,6 +551,8 @@ export function App() {
             onOpenDemand={(d) => setModalDemand({ data: d, isNew: false })}
           />
         )}
+
+        {activeTab === 'relatorios' && <ReportsTab demands={demands} oms={oms} />}
 
         {activeTab === 'minutas' && (
           <DraftsHubTab

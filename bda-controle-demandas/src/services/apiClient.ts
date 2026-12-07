@@ -12,6 +12,7 @@ import type {
   UserRole,
   ResponseModel,
 } from '../../shared/types';
+import type { ReportSummary } from '../../shared/reports';
 
 export interface HealthStatus {
   ok: boolean;
@@ -242,6 +243,56 @@ export async function downloadDemandsCsv(params: DemandQueryParams = {}): Promis
   const disposition = res.headers.get('Content-Disposition') || '';
   const match = disposition.match(/filename="([^"]+)"/);
   const filename = match?.[1] || `demandas-${new Date().toISOString().slice(0, 10)}.csv`;
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+export interface ReportQueryParams {
+  inicio?: string;
+  fim?: string;
+  om_origem_id?: string;
+}
+
+function buildReportParams(params: ReportQueryParams): URLSearchParams {
+  const searchParams = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value) searchParams.set(key, value);
+  });
+  return searchParams;
+}
+
+export async function fetchReportSummary(params: ReportQueryParams = {}): Promise<ReportSummary> {
+  const res = await fetchWithAuth(
+    `/api/reports/summary?${buildReportParams(params).toString()}`
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: 'Erro ao carregar o relatório' }));
+    throw new Error(err.error || 'Erro ao carregar o relatório');
+  }
+  return (await res.json()) as ReportSummary;
+}
+
+/** Baixa o CSV gerencial do período (o endpoint exige Authorization). */
+export async function downloadReportCsv(params: ReportQueryParams = {}): Promise<void> {
+  const res = await fetchWithAuth(
+    `/api/reports/export.csv?${buildReportParams(params).toString()}`
+  );
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: 'Erro ao exportar o relatório' }));
+    throw new Error(err.error || 'Erro ao exportar o relatório');
+  }
+
+  const blob = await res.blob();
+  const disposition = res.headers.get('Content-Disposition') || '';
+  const match = disposition.match(/filename="([^"]+)"/);
+  const filename = match?.[1] || `relatorio-demandas-${new Date().toISOString().slice(0, 10)}.csv`;
 
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

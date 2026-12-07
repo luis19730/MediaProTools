@@ -11,6 +11,7 @@ import { handleAudit } from './handlers/audit';
 import { handleLinks } from './handlers/links';
 import { handleUsers } from './handlers/users';
 import { handleDashboardSummary } from './handlers/dashboard';
+import { handleReports } from './handlers/reports';
 import { HttpError, errorJson, withRuntimeHeaders } from './lib/http';
 
 export interface Env {
@@ -105,6 +106,11 @@ async function routeRequest(request: Request, env: Env): Promise<Response> {
   // Dashboard summary (cards de triagem)
   if (pathname === '/api/dashboard/summary' && request.method === 'GET') {
     return await handleDashboardSummary(request, env, user);
+  }
+
+  // Relatórios gerenciais (somente leitura)
+  if (pathname.startsWith('/api/reports')) {
+    return await handleReports(request, env, user);
   }
 
   // Demands routes
