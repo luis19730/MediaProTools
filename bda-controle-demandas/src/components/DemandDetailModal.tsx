@@ -21,6 +21,7 @@ import {
 import type {
   AttachmentCategory,
   Demand,
+  DemandHistoryEventInput,
   DemandPriority,
   DemandStatus,
   DemandType,
@@ -47,7 +48,10 @@ interface DemandDetailModalProps {
   userRole: UserRole;
   userName: string;
   onClose: () => void;
-  onSave: (demand: Demand) => void;
+  onSave: (
+    demand: Demand,
+    options?: { close?: boolean; eventoHistorico?: DemandHistoryEventInput }
+  ) => Promise<Demand>;
   onDelete?: (id: string) => void;
 }
 
@@ -62,6 +66,17 @@ const ALL_STATUSES: DemandStatus[] = [
   'Concluída',
   'Arquivada',
 ];
+
+/** Próximo passo sugerido do fluxo de atendimento. */
+const NEXT_WORKFLOW_STEP: Partial<
+  Record<DemandStatus, { status: DemandStatus; label: string; gestorOnly?: boolean }>
+> = {
+  Nova: { status: 'Em análise', label: 'Iniciar análise' },
+  'Em análise': { status: 'Aguardando minuta', label: 'Solicitar minuta' },
+  'Aguardando minuta': { status: 'Em revisão', label: 'Enviar p/ revisão' },
+  'Em revisão': { status: 'Respondida', label: 'Marcar respondida' },
+  Respondida: { status: 'Concluída', label: 'Concluir demanda', gestorOnly: true },
+};
 
 export const DemandDetailModal: React.FC<DemandDetailModalProps> = ({
   initialDemand,
@@ -79,6 +94,8 @@ export const DemandDetailModal: React.FC<DemandDetailModalProps> = ({
 
   const [activeSubTab, setActiveSubTab] = useState<ModalSubTab>('dados');
   const [formError, setFormError] = useState('');
+  const [saveNotice, setSaveNotice] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const [demand, setDemand] = useState<Demand>({
     id: initialDemand.id || `dem-${Date.now()}`,
@@ -147,6 +164,7 @@ export const DemandDetailModal: React.FC<DemandDetailModalProps> = ({
     demand.prazoInternoRevisao,
     demand.status
   );
+  const workflowStep = NEXT_WORKFLOW_STEP[demand.status];
 
   const addHistory = (acao: string, detalhe?: string) => {
     setDemand((prev) => ({
@@ -165,42 +183,73 @@ export const DemandDetailModal: React.FC<DemandDetailModalProps> = ({
     }));
   };
 
-  const handleSaveDemand = () => {
+  const persistDemand = async (
+    next: Demand,
+    options: { close?: boolean; eventoHistorico?: DemandHistoryEventInput } = {}
+  ): Promise<Demand | null> => {
+    setSaving(true);
+    setFormError('');
+    try {
+      const saved = await onSave(next, options);
+      if (options.close !== true) setDemand(saved);
+      return saved;
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Erro ao salvar demanda.');
+      return null;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  /** Aplica a mudança localmente e persiste; reverte se o servidor falhar. */
+  const applyAndPersist = async (
+    next: Demand,
+    eventoHistorico: DemandHistoryEventInput,
+    successNotice: string
+  ): Promise<Demand | null> => {
+    const previous = demand;
+    setDemand(next);
+    const saved = await persistDemand(next, { close: false, eventoHistorico });
+    if (!saved) {
+      setDemand(previous);
+      setSaveNotice('');
+      return null;
+    }
+    setSaveNotice(successNotice);
+    return saved;
+  };
+
+  const handleSaveDemand = async () => {
     if (!demand.protocoloNup.trim() || !demand.assunto.trim()) {
       setFormError('Preencha ao menos o Número/Protocolo/NUP e o Assunto da demanda.');
       setActiveSubTab('dados');
       return;
     }
 
-    const updated: Demand = {
-      ...demand,
-      atualizadoEm: new Date().toISOString(),
-      historico: isNew
-        ? [
-            {
-              id: `hist-${Date.now()}`,
-              dataHora: new Date().toISOString(),
-              usuario: userName,
-              perfil: userRole,
-              acao: 'Demanda cadastrada',
-              detalhe: `Status inicial: ${demand.status} | OM: ${demand.omOrigemNome}`,
-            },
-            ...demand.historico,
-          ]
-        : [
-            {
-              id: `hist-${Date.now()}`,
-              dataHora: new Date().toISOString(),
-              usuario: userName,
-              perfil: userRole,
-              acao: 'Registro atualizado',
-              detalhe: `Status: ${demand.status} | Prazo fatal: ${demand.dataLimiteFatal}`,
-            },
-            ...demand.historico,
-          ],
-    };
+    setSaveNotice('');
+    await persistDemand(
+      { ...demand, atualizadoEm: new Date().toISOString() },
+      { close: true }
+    );
+  };
 
-    onSave(updated);
+  const handleWorkflowStep = async () => {
+    const step = NEXT_WORKFLOW_STEP[demand.status];
+    if (!step) return;
+    if (!demand.protocoloNup.trim() || !demand.assunto.trim()) {
+      setFormError('Preencha ao menos o Número/Protocolo/NUP e o Assunto antes de avançar o status.');
+      setActiveSubTab('dados');
+      return;
+    }
+
+    await applyAndPersist(
+      { ...demand, status: step.status },
+      {
+        acao: 'Mudança de status',
+        detalhe: `${demand.status} → ${step.status}`,
+      },
+      `Status atualizado para "${step.status}".`
+    );
   };
 
   const handleAttachFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -339,9 +388,10 @@ export const DemandDetailModal: React.FC<DemandDetailModalProps> = ({
     }
   };
 
-  const handleSaveDraftVersion = (status: DraftStatus, geradoPorIa = false) => {
+  const handleSaveDraftVersion = async (status: DraftStatus, geradoPorIa = false) => {
     if (!draftContent.trim()) return;
-    const nextVersionNumber = demand.minutas.length + 1;
+    const nextVersionNumber =
+      Math.max(0, ...demand.minutas.map((m) => m.versao)) + 1;
     const newVersion: DraftVersion = {
       versao: nextVersionNumber,
       titulo: draftTitle.trim() || `Minuta v${nextVersionNumber}`,
@@ -353,30 +403,64 @@ export const DemandDetailModal: React.FC<DemandDetailModalProps> = ({
       geradoPorIa,
     };
 
-    setDemand((prev) => ({
-      ...prev,
-      status: status === 'Em revisão' && prev.status === 'Aguardando minuta' ? 'Em revisão' : prev.status,
-      minutas: [...prev.minutas, newVersion],
-    }));
-    addHistory(`Minuta v${nextVersionNumber} salva (${status})`, newVersion.titulo);
-    setDraftNotice(`Versão v${nextVersionNumber} registrada com status "${status}".`);
+    const nextDemand: Demand = {
+      ...demand,
+      status:
+        status === 'Em revisão' && demand.status === 'Aguardando minuta'
+          ? 'Em revisão'
+          : demand.status,
+      minutas: [...demand.minutas, newVersion],
+    };
+
+    setDraftNotice(`Salvando versão v${nextVersionNumber}...`);
+    const saved = await applyAndPersist(
+      nextDemand,
+      {
+        acao: `Minuta v${nextVersionNumber} salva (${status})`,
+        detalhe: newVersion.titulo,
+      },
+      `Versão v${nextVersionNumber} registrada e persistida com status "${status}".`
+    );
+    setDraftNotice(
+      saved
+        ? `Versão v${nextVersionNumber} registrada e persistida com status "${status}".`
+        : 'Não foi possível salvar a versão. Nenhuma alteração foi aplicada.'
+    );
   };
 
-  const handleUpdateDraftStatus = (versao: number, newStatus: DraftStatus) => {
-    setDemand((prev) => ({
-      ...prev,
-      minutas: prev.minutas.map((m) => (m.versao === versao ? { ...m, status: newStatus } : m)),
-    }));
-    addHistory(`Status da minuta v${versao} alterado`, `Novo status: ${newStatus}`);
+  const handleUpdateDraftStatus = async (versao: number, newStatus: DraftStatus) => {
+    const nextDemand: Demand = {
+      ...demand,
+      minutas: demand.minutas.map((m) =>
+        m.versao === versao ? { ...m, status: newStatus } : m
+      ),
+    };
+    await applyAndPersist(
+      nextDemand,
+      {
+        acao: `Status da minuta v${versao} alterado`,
+        detalhe: `Novo status: ${newStatus}`,
+      },
+      `Minuta v${versao}: status atualizado para "${newStatus}".`
+    );
   };
 
-  const handleDeleteDraftVersion = (versao: number) => {
-    setDemand((prev) => ({
-      ...prev,
-      minutas: prev.minutas.filter((m) => m.versao !== versao),
-    }));
-    addHistory(`Minuta v${versao} excluída`, `Versão removida do histórico.`);
-    setDraftNotice(`Versão v${versao} excluída.`);
+  const handleDeleteDraftVersion = async (versao: number) => {
+    const nextDemand: Demand = {
+      ...demand,
+      minutas: demand.minutas.filter((m) => m.versao !== versao),
+    };
+    const saved = await applyAndPersist(
+      nextDemand,
+      {
+        acao: `Minuta v${versao} excluída`,
+        detalhe: 'Versão removida do histórico.',
+      },
+      `Versão v${versao} excluída.`
+    );
+    setDraftNotice(
+      saved ? `Versão v${versao} excluída.` : 'Não foi possível excluir a versão.'
+    );
   };
 
   const exportDraftText = (title: string, content: string, asDoc = false) => {
@@ -438,6 +522,21 @@ export const DemandDetailModal: React.FC<DemandDetailModalProps> = ({
             <div className="alert-banner alert-danger" style={{ marginBottom: 14 }}>
               <AlertCircle size={17} />
               <span>{formError}</span>
+            </div>
+          )}
+
+          {saveNotice && (
+            <div className="alert-banner alert-success" style={{ marginBottom: 14 }}>
+              <CheckCircle2 size={17} />
+              <span>{saveNotice}</span>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                style={{ marginLeft: 'auto' }}
+                onClick={() => setSaveNotice('')}
+              >
+                ✕
+              </button>
             </div>
           )}
 
@@ -1301,7 +1400,7 @@ export const DemandDetailModal: React.FC<DemandDetailModalProps> = ({
                       <button
                         type="button"
                         className="btn btn-secondary btn-sm"
-                        disabled={!draftContent.trim()}
+                        disabled={saving || !draftContent.trim()}
                         onClick={() => handleSaveDraftVersion('Rascunho')}
                       >
                         Salvar Versão (Rascunho)
@@ -1309,7 +1408,7 @@ export const DemandDetailModal: React.FC<DemandDetailModalProps> = ({
                       <button
                         type="button"
                         className="btn btn-primary btn-sm"
-                        disabled={!draftContent.trim()}
+                        disabled={saving || !draftContent.trim()}
                         onClick={() => handleSaveDraftVersion('Em revisão')}
                       >
                         Enviar p/ Revisão
@@ -1367,6 +1466,7 @@ export const DemandDetailModal: React.FC<DemandDetailModalProps> = ({
                             <button
                               type="button"
                               className="btn btn-danger btn-sm"
+                              disabled={saving}
                               onClick={() => handleDeleteDraftVersion(m.versao)}
                             >
                               <Trash2 size={13} /> Excluir
@@ -1376,6 +1476,7 @@ export const DemandDetailModal: React.FC<DemandDetailModalProps> = ({
                             <button
                               type="button"
                               className="btn btn-primary btn-sm"
+                              disabled={saving}
                               onClick={() => handleUpdateDraftStatus(m.versao, 'Aprovada')}
                             >
                               <CheckCircle2 size={13} /> Aprovar
@@ -1385,6 +1486,7 @@ export const DemandDetailModal: React.FC<DemandDetailModalProps> = ({
                             <button
                               type="button"
                               className="btn btn-danger btn-sm"
+                              disabled={saving}
                               onClick={() => handleUpdateDraftStatus(m.versao, 'Ajustes solicitados')}
                             >
                               Solicitar Ajustes
@@ -1427,14 +1529,26 @@ export const DemandDetailModal: React.FC<DemandDetailModalProps> = ({
         </div>
 
         <div className="modal-footer" style={{ justifyContent: 'space-between' }}>
-          <div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             {!isNew && isGestor && onDelete && (
               <button
                 type="button"
                 className="btn btn-danger btn-sm"
+                disabled={saving}
                 onClick={() => onDelete(demand.id)}
               >
                 <Trash2 size={14} /> Excluir Demanda
+              </button>
+            )}
+            {canEdit && !isNew && workflowStep && (!workflowStep.gestorOnly || isGestor) && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                disabled={saving}
+                onClick={handleWorkflowStep}
+                title={`Avançar o atendimento para "${workflowStep.status}"`}
+              >
+                <Zap size={14} /> {workflowStep.label}
               </button>
             )}
           </div>
@@ -1443,8 +1557,14 @@ export const DemandDetailModal: React.FC<DemandDetailModalProps> = ({
               Fechar
             </button>
             {canEdit && (
-              <button type="button" className="btn btn-primary" onClick={handleSaveDemand}>
-                <Save size={15} /> {isNew ? 'Cadastrar Demanda' : 'Salvar Alterações'}
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={saving}
+                onClick={handleSaveDemand}
+              >
+                <Save size={15} />{' '}
+                {saving ? 'Salvando...' : isNew ? 'Cadastrar Demanda' : 'Salvar Alterações'}
               </button>
             )}
           </div>

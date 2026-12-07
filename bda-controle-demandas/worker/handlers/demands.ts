@@ -1,10 +1,16 @@
 import { jsonResponse } from '../index';
 import type { Env, AuthUser } from '../index';
 import { DEFAULT_OMS_AEROMOVEIS } from '../../shared/omsAeromoveis';
-import type { Demand, DemandStatus, DemandPriority, DemandType, UserRole } from '../../shared/types';
+import type { Demand, DemandStatus, DemandPriority, DemandType, DemandHistoryEventInput, UserRole } from '../../shared/types';
 import { situacaoPrazo, todayIso } from '../../shared/deadlines';
 import { pagination } from '../lib/http';
 import { demandScope } from '../lib/scope';
+import {
+  appendHistoryEvent,
+  describeDemandChanges,
+  mergeHistoryEvent,
+  sanitizeHistoryEvent,
+} from '../lib/history';
 
 const TERMINAL_STATUSES = `('Concluída', 'Arquivada')`;
 
@@ -436,9 +442,9 @@ async function handleUpdateDemand(id: string, request: Request, env: Env, user: 
     return jsonResponse({ error: 'Não é possível editar uma demanda excluída. Restaure primeiro.' }, 400);
   }
 
-  let body: Partial<Demand>;
+  let body: Partial<Demand> & { eventoHistorico?: DemandHistoryEventInput };
   try {
-    body = (await request.json()) as Partial<Demand>;
+    body = (await request.json()) as Partial<Demand> & { eventoHistorico?: DemandHistoryEventInput };
   } catch {
     return jsonResponse({ error: 'Corpo JSON inválido.' }, 400);
   }
@@ -476,9 +482,10 @@ async function handleUpdateDemand(id: string, request: Request, env: Env, user: 
 
   // Merge with existing
   const existing = parseDemandRow(existingRow);
+  const { eventoHistorico, ...demandPatch } = body;
   const updated: Demand = {
     ...existing,
-    ...body,
+    ...demandPatch,
     id: existing.id,
     protocoloNup: (body.protocoloNup ?? existing.protocoloNup).trim(),
     tipo: body.tipo ?? existing.tipo,
@@ -499,18 +506,20 @@ async function handleUpdateDemand(id: string, request: Request, env: Env, user: 
     linksDrive: Array.isArray(body.linksDrive) ? body.linksDrive : existing.linksDrive,
     minutas: Array.isArray(body.minutas) ? body.minutas : existing.minutas,
     atualizadoEm: new Date().toISOString(),
-    historico: [
-      {
-        id: `hist-${Date.now()}`,
-        dataHora: new Date().toISOString(),
-        usuario: user.nome,
-        perfil: user.perfil as UserRole,
-        acao: 'Registro atualizado',
-        detalhe: `Status: ${body.status || existing.status} | Prazo fatal: ${body.dataLimiteFatal || existing.dataLimiteFatal}`,
-      },
-      ...existing.historico,
-    ],
+    historico: existing.historico,
   };
+
+  const explicitEvent = sanitizeHistoryEvent(eventoHistorico);
+  const diffEvent = describeDemandChanges(existing, updated);
+  const historyEvent = mergeHistoryEvent(explicitEvent, diffEvent);
+  if (explicitEvent || diffEvent.detalhe) {
+    updated.historico = appendHistoryEvent(
+      existing.historico,
+      historyEvent,
+      { nome: user.nome, perfil: user.perfil as UserRole },
+      updated.atualizadoEm
+    );
+  }
 
   // Restrict status changes for non-Gestor
   if (user.perfil !== 'Gestor / Chefia' && body.status && (body.status === 'Concluída' || body.status === 'Arquivada')) {
@@ -560,7 +569,11 @@ async function handleUpdateDemand(id: string, request: Request, env: Env, user: 
     acao: 'UPDATE_DEMAND',
     entidade: 'demand',
     entidade_id: id,
-    detalhes: JSON.stringify({ protocolo: updated.protocoloNup, fields: Object.keys(body) }),
+    detalhes: JSON.stringify({
+      protocolo: updated.protocoloNup,
+      acao: historyEvent.acao,
+      fields: Object.keys(body).filter((key) => key !== 'eventoHistorico'),
+    }),
   }, request);
 
   return jsonResponse({ demand: updated });

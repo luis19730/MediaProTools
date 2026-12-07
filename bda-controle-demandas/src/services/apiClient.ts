@@ -5,6 +5,7 @@ import type {
   GenerateDraftResponse,
   OmRecord,
   Demand,
+  DemandHistoryEventInput,
   DemandStatus,
   DemandPriority,
   DemandType,
@@ -272,10 +273,14 @@ export async function createDemand(demand: Partial<Demand>): Promise<Demand> {
   return data.demand;
 }
 
-export async function updateDemand(id: string, demand: Partial<Demand>): Promise<Demand> {
+export async function updateDemand(
+  id: string,
+  demand: Partial<Demand>,
+  eventoHistorico?: DemandHistoryEventInput
+): Promise<Demand> {
   const res = await fetchWithAuth(`/api/demands/${id}`, {
     method: 'PUT',
-    body: JSON.stringify(demand),
+    body: JSON.stringify({ ...demand, ...(eventoHistorico ? { eventoHistorico } : {}) }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: 'Erro ao atualizar demanda' }));

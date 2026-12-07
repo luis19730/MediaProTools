@@ -97,6 +97,12 @@ export interface DemandHistoryEvent {
   detalhe?: string;
 }
 
+/** Evento enviado pelo cliente para registrar uma ação específica no histórico. */
+export interface DemandHistoryEventInput {
+  acao: string;
+  detalhe?: string;
+}
+
 export interface Demand {
   id: string;
   protocoloNup: string;

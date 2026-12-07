@@ -11,7 +11,7 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react';
-import type { Demand, OmRecord, UserRole, ResponseModel, UserSession } from '../shared/types';
+import type { Demand, DemandHistoryEventInput, OmRecord, UserRole, ResponseModel, UserSession } from '../shared/types';
 import { evaluateDeadline } from '../shared/deadlines';
 import { isTerminalStatus } from '../shared/heuristics';
 import { fetchApiHealth, type HealthStatus } from './services/apiClient';
@@ -191,22 +191,26 @@ export function App() {
     setModels([]);
   };
 
-  const handleSaveDemand = async (saved: Demand) => {
+  const handleSaveDemand = async (
+    saved: Demand,
+    options?: { close?: boolean; eventoHistorico?: DemandHistoryEventInput }
+  ): Promise<Demand> => {
     setError(null);
     try {
       let result: Demand;
       const exists = demands.some((d) => d.id === saved.id);
       if (exists) {
-        result = await updateDemand(saved.id, saved);
+        result = await updateDemand(saved.id, saved, options?.eventoHistorico);
       } else {
         result = await createDemand(saved);
       }
-      setDemands((prev) => {
-        const filtered = exists ? prev.filter((d) => d.id !== saved.id) : prev;
-        return [result, ...filtered];
-      });
-      saveDemands([result, ...demands.filter(d => d.id !== saved.id)]);
-      setModalDemand(null);
+
+      const nextDemands = [result, ...demands.filter((d) => d.id !== result.id)];
+      setDemands(nextDemands);
+      saveDemands(nextDemands);
+
+      if (options?.close !== false) setModalDemand(null);
+      return result;
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao salvar demanda');
       throw err;
