@@ -30,6 +30,21 @@ export async function handleAuth(request: Request, env: Env): Promise<Response> 
     return await handleChangePassword(request, env);
   }
 
+  // GET /api/auth/sessions - lista sessões ativas do próprio usuário
+  if (path === '/sessions' && request.method === 'GET') {
+    return await handleListSessions(request, env);
+  }
+
+  // DELETE /api/auth/sessions/:id - revoga uma sessão do próprio usuário
+  if (path.startsWith('/sessions/') && request.method === 'DELETE') {
+    return await handleRevokeSession(request, env, path.slice('/sessions/'.length));
+  }
+
+  // POST /api/auth/logout-all - encerra as demais sessões (ou todas)
+  if (path === '/logout-all' && request.method === 'POST') {
+    return await handleLogoutAll(request, env);
+  }
+
   return jsonResponse({ error: 'Rota de autenticação não encontrada.' }, 404);
 }
 
@@ -244,6 +259,12 @@ async function handleChangePassword(request: Request, env: Env): Promise<Respons
     `UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?`
   ).bind(newHash, new Date().toISOString(), currentUser.id).run();
 
+  // Segurança: encerra as demais sessões após a troca de senha, preservando a atual.
+  const currentTokenHash = await hashToken(token);
+  const revoked = await env.DB.prepare(
+    `DELETE FROM sessions WHERE user_id = ? AND token_hash != ?`
+  ).bind(currentUser.id, currentTokenHash).run();
+
   // Audit log
   await logAudit(env, {
     usuario_id: currentUser.id,
@@ -252,11 +273,136 @@ async function handleChangePassword(request: Request, env: Env): Promise<Respons
     acao: 'CHANGE_PASSWORD',
     entidade: 'user',
     entidade_id: currentUser.id,
-    detalhes: 'Senha alterada pelo próprio usuário',
+    detalhes: JSON.stringify({
+      mensagem: 'Senha alterada pelo próprio usuário',
+      sessoesRevogadas: revoked.meta?.changes ?? 0,
+    }),
   });
 
-  return jsonResponse({ message: 'Senha alterada com sucesso.' }, 200);
+  return jsonResponse({
+    message: 'Senha alterada com sucesso.',
+    sessoesRevogadas: revoked.meta?.changes ?? 0,
+  }, 200);
 }
+
+interface SessionRow {
+  id: string;
+  token_hash: string;
+  created_at: string;
+  expires_at: string;
+}
+
+async function authenticate(request: Request, env: Env): Promise<
+  | { ok: true; user: AuthUser; tokenHash: string }
+  | { ok: false; response: Response }
+> {
+  const authHeader = request.headers.get('Authorization');
+  if (!authHeader?.startsWith('Bearer ')) {
+    return { ok: false, response: jsonResponse({ error: 'Não autenticado.' }, 401) };
+  }
+
+  const token = authHeader.slice(7);
+  const session = await validateSession(token, env);
+  if (!session) {
+    return { ok: false, response: jsonResponse({ error: 'Sessão inválida.' }, 401) };
+  }
+
+  const user = await getUserById(session.user_id, env);
+  if (!user) {
+    return { ok: false, response: jsonResponse({ error: 'Usuário não encontrado.' }, 404) };
+  }
+
+  return { ok: true, user, tokenHash: await hashToken(token) };
+}
+
+async function handleListSessions(request: Request, env: Env): Promise<Response> {
+  const auth = await authenticate(request, env);
+  if (!auth.ok) return auth.response;
+
+  const now = new Date().toISOString();
+  const result = await env.DB.prepare(
+    `SELECT id, token_hash, created_at, expires_at
+       FROM sessions
+      WHERE user_id = ? AND expires_at > ?
+      ORDER BY created_at DESC`
+  ).bind(auth.user.id, now).all<SessionRow>();
+
+  return jsonResponse({
+    sessions: result.results.map((row) => ({
+      id: row.id,
+      criadaEm: row.created_at,
+      expiraEm: row.expires_at,
+      atual: row.token_hash === auth.tokenHash,
+    })),
+  });
+}
+
+async function handleRevokeSession(request: Request, env: Env, sessionId: string): Promise<Response> {
+  const auth = await authenticate(request, env);
+  if (!auth.ok) return auth.response;
+
+  const id = decodeURIComponent(sessionId).trim();
+  if (!id) {
+    return jsonResponse({ error: 'Sessão inválida.' }, 400);
+  }
+
+  const target = await env.DB.prepare(
+    `SELECT id, token_hash FROM sessions WHERE id = ? AND user_id = ?`
+  ).bind(id, auth.user.id).first<{ id: string; token_hash: string }>();
+
+  if (!target) {
+    return jsonResponse({ error: 'Sessão não encontrada.' }, 404);
+  }
+
+  await env.DB.prepare(`DELETE FROM sessions WHERE id = ? AND user_id = ?`)
+    .bind(id, auth.user.id)
+    .run();
+
+  await logAudit(env, {
+    usuario_id: auth.user.id,
+    usuario_nome: auth.user.nome,
+    usuario_perfil: auth.user.perfil,
+    acao: 'REVOKE_SESSION',
+    entidade: 'session',
+    entidade_id: id,
+    detalhes: JSON.stringify({ propriaSessao: target.token_hash === auth.tokenHash }),
+  });
+
+  return jsonResponse({ ok: true, sessaoAtual: target.token_hash === auth.tokenHash });
+}
+
+async function handleLogoutAll(request: Request, env: Env): Promise<Response> {
+  const auth = await authenticate(request, env);
+  if (!auth.ok) return auth.response;
+
+  let includeCurrent = false;
+  try {
+    const body = (await request.json()) as { includeCurrent?: boolean } | null;
+    includeCurrent = body?.includeCurrent === true;
+  } catch {
+    // Corpo vazio é aceito: o padrão é preservar a sessão atual.
+  }
+
+  const result = includeCurrent
+    ? await env.DB.prepare(`DELETE FROM sessions WHERE user_id = ?`).bind(auth.user.id).run()
+    : await env.DB.prepare(`DELETE FROM sessions WHERE user_id = ? AND token_hash != ?`)
+        .bind(auth.user.id, auth.tokenHash)
+        .run();
+
+  const revogadas = result.meta?.changes ?? 0;
+
+  await logAudit(env, {
+    usuario_id: auth.user.id,
+    usuario_nome: auth.user.nome,
+    usuario_perfil: auth.user.perfil,
+    acao: 'REVOKE_SESSIONS',
+    entidade: 'session',
+    detalhes: JSON.stringify({ revogadas, incluiuAtual: includeCurrent }),
+  });
+
+  return jsonResponse({ ok: true, revogadas, sessaoAtualEncerrada: includeCurrent });
+}
+
 
 // Password utilities
 async function hashPassword(password: string): Promise<string> {

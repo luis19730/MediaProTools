@@ -162,7 +162,7 @@ export async function registerUser(data: {
 export async function changePassword(data: {
   currentPassword: string;
   newPassword: string;
-}): Promise<void> {
+}): Promise<{ sessoesRevogadas: number }> {
   const res = await fetchWithAuth('/api/auth/change-password', {
     method: 'POST',
     body: JSON.stringify(data),
@@ -171,6 +171,8 @@ export async function changePassword(data: {
     const err = await res.json().catch(() => ({ error: 'Erro ao alterar senha' }));
     throw new Error(err.error || 'Erro ao alterar senha');
   }
+  const payload = (await res.json().catch(() => ({}))) as { sessoesRevogadas?: number };
+  return { sessoesRevogadas: payload.sessoesRevogadas ?? 0 };
 }
 export type PrazoFilter = 'vencidas' | 'hoje' | '48h' | '7d' | 'sem_prazo';
 
@@ -662,16 +664,118 @@ export async function fetchAuditLogs(params: {
   entidade_id?: string;
   data_inicio?: string;
   data_fim?: string;
+  q?: string;
   limit?: number;
   offset?: number;
 } = {}): Promise<AuditResponse> {
   const searchParams = new URLSearchParams();
   Object.entries(params).forEach(([key, value]) => {
-    if (value !== undefined && value !== null) {
+    if (value !== undefined && value !== null && value !== '') {
       searchParams.set(key, String(value));
     }
   });
   const res = await fetchWithAuth(`/api/audit?${searchParams.toString()}`);
-  if (!res.ok) throw new Error('Erro ao buscar logs de auditoria');
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: 'Erro ao buscar logs de auditoria' }));
+    throw new Error(err.error || 'Erro ao buscar logs de auditoria');
+  }
   return (await res.json()) as AuditResponse;
+}
+
+/** Baixa o CSV da auditoria respeitando os filtros atuais. */
+export async function downloadAuditCsv(params: {
+  usuario_id?: string;
+  acao?: string;
+  entidade?: string;
+  entidade_id?: string;
+  data_inicio?: string;
+  data_fim?: string;
+  q?: string;
+} = {}): Promise<void> {
+  const searchParams = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') {
+      searchParams.set(key, String(value));
+    }
+  });
+  const res = await fetchWithAuth(`/api/audit/export.csv?${searchParams.toString()}`);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: 'Erro ao exportar auditoria' }));
+    throw new Error(err.error || 'Erro ao exportar auditoria');
+  }
+
+  const blob = await res.blob();
+  const disposition = res.headers.get('Content-Disposition') || '';
+  const match = disposition.match(/filename="([^"]+)"/);
+  const filename = match?.[1] || `auditoria-${new Date().toISOString().slice(0, 10)}.csv`;
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+export interface UserSummary {
+  id: string;
+  nome: string;
+  perfil: string;
+  email?: string;
+}
+
+export async function fetchUsersList(): Promise<UserSummary[]> {
+  const res = await fetchWithAuth('/api/users');
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: 'Erro ao carregar usuários' }));
+    throw new Error(err.error || 'Erro ao carregar usuários');
+  }
+  const data = (await res.json()) as { data?: UserSummary[]; users?: UserSummary[] };
+  return data.data ?? data.users ?? [];
+}
+
+// Sessões e segurança
+export interface SessionInfo {
+  id: string;
+  criadaEm: string;
+  expiraEm: string;
+  atual: boolean;
+}
+
+export async function fetchSessions(): Promise<SessionInfo[]> {
+  const res = await fetchWithAuth('/api/auth/sessions');
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: 'Erro ao carregar sessões' }));
+    throw new Error(err.error || 'Erro ao carregar sessões');
+  }
+  const data = (await res.json()) as { sessions: SessionInfo[] };
+  return data.sessions;
+}
+
+export async function revokeSession(id: string): Promise<{ sessaoAtual: boolean }> {
+  const res = await fetchWithAuth(`/api/auth/sessions/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: 'Erro ao revogar sessão' }));
+    throw new Error(err.error || 'Erro ao revogar sessão');
+  }
+  return (await res.json()) as { sessaoAtual: boolean };
+}
+
+export async function logoutAllSessions(includeCurrent = false): Promise<{
+  revogadas: number;
+  sessaoAtualEncerrada: boolean;
+}> {
+  const res = await fetchWithAuth('/api/auth/logout-all', {
+    method: 'POST',
+    body: JSON.stringify({ includeCurrent }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ error: 'Erro ao encerrar sessões' }));
+    throw new Error(err.error || 'Erro ao encerrar sessões');
+  }
+  return (await res.json()) as { revogadas: number; sessaoAtualEncerrada: boolean };
 }

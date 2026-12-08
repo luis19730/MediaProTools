@@ -9,6 +9,7 @@ import {
   Link2,
   LogOut,
   Plus,
+  ShieldCheck,
   Sparkles,
   Users,
 } from 'lucide-react';
@@ -53,6 +54,8 @@ import { AsseJurLogo } from './components/BrasaoBdaAmv';
 import { LoginScreen } from './components/LoginScreen';
 import { DashboardTab } from './components/DashboardTab';
 import { ReportsTab } from './components/ReportsTab';
+import { AuditTab } from './components/AuditTab';
+import { SecurityPanel } from './components/SecurityPanel';
 import { AlertsCenterTab } from './components/AlertsCenterTab';
 import { DraftsHubTab } from './components/DraftsHubTab';
 import { OmsTableTab } from './components/OmsTableTab';
@@ -62,7 +65,7 @@ import { DemandDetailModal } from './components/DemandDetailModal';
 import { NotificationsPanel } from './components/NotificationsPanel';
 import { ModelsLibraryTab } from './components/ModelsLibraryTab';
 
-type AppTab = 'dashboard' | 'demandas' | 'alertas' | 'relatorios' | 'minutas' | 'oms' | 'vinculos' | 'modelos' | 'usuarios';
+type AppTab = 'dashboard' | 'demandas' | 'alertas' | 'relatorios' | 'auditoria' | 'minutas' | 'oms' | 'vinculos' | 'modelos' | 'usuarios';
 
 interface UserData {
   id: string;
@@ -86,6 +89,7 @@ export function App() {
   const [showAlertsPopup, setShowAlertsPopup] = useState(false);
   const [showSmartReader, setShowSmartReader] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showSecurity, setShowSecurity] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadNotifications, setUnreadNotifications] = useState(0);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
@@ -270,6 +274,10 @@ export function App() {
     setDemands([]);
     setOms([]);
     setModels([]);
+    setNotifications([]);
+    setUnreadNotifications(0);
+    setShowNotifications(false);
+    setShowSecurity(false);
   };
 
   const handleSaveDemand = async (
@@ -480,6 +488,16 @@ export function App() {
             <button
               type="button"
               className="btn btn-ghost btn-sm notification-bell"
+              onClick={() => setShowSecurity(true)}
+              title="Segurança da conta"
+              aria-label="Segurança da conta"
+            >
+              <ShieldCheck size={17} />
+            </button>
+
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm notification-bell"
               onClick={() => setShowNotifications(true)}
               title={
                 unreadNotifications > 0
@@ -561,6 +579,15 @@ export function App() {
             >
               <BarChart3 size={16} /> Relatórios
             </button>
+            {isGestor && (
+              <button
+                type="button"
+                className={`nav-tab ${activeTab === 'auditoria' ? 'active' : ''}`}
+                onClick={() => setActiveTab('auditoria')}
+              >
+                <ShieldCheck size={16} /> Auditoria
+              </button>
+            )}
             <button
               type="button"
               className={`nav-tab ${activeTab === 'minutas' ? 'active' : ''}`}
@@ -655,6 +682,8 @@ export function App() {
         )}
 
         {activeTab === 'relatorios' && <ReportsTab demands={demands} oms={oms} />}
+
+        {activeTab === 'auditoria' && isGestor && <AuditTab />}
 
         {activeTab === 'minutas' && (
           <DraftsHubTab
@@ -765,6 +794,16 @@ export function App() {
             />
           </div>
         </div>
+      )}
+
+      {showSecurity && (
+        <SecurityPanel
+          onClose={() => setShowSecurity(false)}
+          onForceLogout={() => {
+            setShowSecurity(false);
+            void handleLogout();
+          }}
+        />
       )}
 
       {showNotifications && (

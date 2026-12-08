@@ -1,5 +1,6 @@
 import { jsonResponse } from '../index';
 import type { Env, AuthUser } from '../index';
+import { buildAuditQuery, csvCell, parseAuditDetails, type AuditQuery } from '../lib/audit';
 
 export async function handleAudit(request: Request, env: Env, user: AuthUser): Promise<Response> {
   // Only Gestor / Chefia can access audit logs
@@ -8,56 +9,30 @@ export async function handleAudit(request: Request, env: Env, user: AuthUser): P
   }
 
   const url = new URL(request.url);
-  const searchParams = url.searchParams;
+  const path = url.pathname.replace('/api/audit', '');
+  const query = buildAuditQuery(url);
 
-  const filters = {
-    usuario_id: searchParams.get('usuario_id') || undefined,
-    acao: searchParams.get('acao') || undefined,
-    entidade: searchParams.get('entidade') || undefined,
-    entidade_id: searchParams.get('entidade_id') || undefined,
-    data_inicio: searchParams.get('data_inicio') || undefined,
-    data_fim: searchParams.get('data_fim') || undefined,
-    limit: parseInt(searchParams.get('limit') || '100', 10),
-    offset: parseInt(searchParams.get('offset') || '0', 10),
-  };
+  if (path === '/export.csv' && request.method === 'GET') {
+    return await handleAuditExportCsv(env, query);
+  }
 
-  let whereClause = 'WHERE 1=1';
-  const params: (string | number)[] = [];
+  if (path !== '' && path !== '/' && path !== '/logs') {
+    return jsonResponse({ error: 'Rota de auditoria não encontrada.' }, 404);
+  }
 
-  if (filters.usuario_id) {
-    whereClause += ` AND usuario_id = ?`;
-    params.push(filters.usuario_id);
-  }
-  if (filters.acao) {
-    whereClause += ` AND acao = ?`;
-    params.push(filters.acao);
-  }
-  if (filters.entidade) {
-    whereClause += ` AND entidade = ?`;
-    params.push(filters.entidade);
-  }
-  if (filters.entidade_id) {
-    whereClause += ` AND entidade_id = ?`;
-    params.push(filters.entidade_id);
-  }
-  if (filters.data_inicio) {
-    whereClause += ` AND created_at >= ?`;
-    params.push(filters.data_inicio);
-  }
-  if (filters.data_fim) {
-    whereClause += ` AND created_at <= ?`;
-    params.push(filters.data_fim + 'T23:59:59.999Z');
+  if (request.method !== 'GET') {
+    return jsonResponse({ error: 'Método não permitido.' }, 405);
   }
 
   // Count total
   const countResult = await env.DB.prepare(
-    `SELECT COUNT(*) as total FROM audit_log ${whereClause}`
-  ).bind(...params).first<{ total: number }>();
+    `SELECT COUNT(*) as total FROM audit_log ${query.whereClause}`
+  ).bind(...query.params).first<{ total: number }>();
 
   // Fetch logs
   const result = await env.DB.prepare(
-    `SELECT * FROM audit_log ${whereClause} ORDER BY created_at DESC LIMIT ? OFFSET ?`
-  ).bind(...params, filters.limit, filters.offset).all<AuditLogRow>();
+    `SELECT * FROM audit_log ${query.whereClause} ORDER BY created_at DESC LIMIT ? OFFSET ?`
+  ).bind(...query.params, query.limit, query.offset).all<AuditLogRow>();
 
   const logs = result.results.map(row => parseAuditRow(row));
 
@@ -68,11 +43,61 @@ export async function handleAudit(request: Request, env: Env, user: AuthUser): P
   return jsonResponse({
     logs,
     total: countResult?.total || 0,
-    limit: filters.limit,
-    offset: filters.offset,
+    limit: query.limit,
+    offset: query.offset,
     filters: {
       actions: actionsResult.results.map(r => r.acao),
       entities: entitiesResult.results.map(r => r.entidade),
+    },
+  });
+}
+
+async function handleAuditExportCsv(env: Env, query: AuditQuery): Promise<Response> {
+  const hoje = new Date().toISOString().slice(0, 10);
+  const result = await env.DB.prepare(
+    `SELECT * FROM audit_log ${query.whereClause} ORDER BY created_at DESC LIMIT 20000`
+  ).bind(...query.params).all<AuditLogRow>();
+
+  const header = [
+    'Data/Hora (UTC)',
+    'Usuário',
+    'Perfil',
+    'Ação',
+    'Entidade',
+    'ID da Entidade',
+    'Detalhes',
+    'IP',
+    'User-Agent',
+  ];
+
+  const lines = [header.map(csvCell).join(';')];
+
+  for (const row of result.results) {
+    const log = parseAuditRow(row);
+    lines.push(
+      [
+        log.createdAt,
+        log.usuarioNome,
+        log.usuarioPerfil,
+        log.acao,
+        log.entidade,
+        log.entidadeId || '',
+        typeof log.detalhes === 'string' ? log.detalhes : log.detalhes ? JSON.stringify(log.detalhes) : '',
+        log.ipAddress || '',
+        log.userAgent || '',
+      ]
+        .map(csvCell)
+        .join(';')
+    );
+  }
+
+  const body = '\uFEFF' + lines.join('\r\n');
+
+  return new Response(body, {
+    headers: {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="auditoria-${hoje}.csv"`,
+      'Cache-Control': 'no-store',
     },
   });
 }
@@ -92,15 +117,11 @@ interface AuditLogRow {
 }
 
 function parseAuditRow(row: AuditLogRow): any {
-  let detalhes: unknown = null;
-  if (row.detalhes) {
-    try {
-      detalhes = JSON.parse(row.detalhes);
-    } catch {
-      // Alguns registros antigos guardam texto puro em `detalhes`.
-      detalhes = row.detalhes;
-    }
-  }
+  // Hashes de token nunca são exibidos por inteiro na auditoria.
+  const entidadeId =
+    row.entidade === 'session' && row.entidade_id
+      ? `${row.entidade_id.slice(0, 8)}…`
+      : row.entidade_id;
 
   return {
     id: row.id,
@@ -109,8 +130,8 @@ function parseAuditRow(row: AuditLogRow): any {
     usuarioPerfil: row.usuario_perfil,
     acao: row.acao,
     entidade: row.entidade,
-    entidadeId: row.entidade_id,
-    detalhes,
+    entidadeId,
+    detalhes: parseAuditDetails(row.detalhes),
     ipAddress: row.ip_address,
     userAgent: row.user_agent,
     createdAt: row.created_at,
