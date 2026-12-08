@@ -140,4 +140,23 @@ describe('Relatórios gerenciais', () => {
     expect(monthRange('2026-01-01', '2030-01-01')).toHaveLength(24);
     expect(monthRange('2026-05-01', '2026-01-01')).toEqual([]);
   });
+
+  it('usa a data de conclusão explícita quando disponível', () => {
+    const metrics = summarizeDemandRows(
+      [
+        row({
+          status: 'Concluída',
+          dataEntrada: '2026-09-01',
+          updatedAt: '2026-12-07T10:00:00.000Z',
+          concluidoEm: '2026-09-11T10:00:00.000Z',
+        }),
+      ],
+      REFERENCE,
+      { inicio: '2026-09-01', fim: '2026-12-31' }
+    );
+
+    expect(metrics.tempoMedioAtendimentoDias).toBe(10);
+    expect(metrics.serieMensal.find((point) => point.mes === '2026-09')?.concluidas).toBe(1);
+    expect(metrics.serieMensal.find((point) => point.mes === '2026-12')?.concluidas).toBe(0);
+  });
 });

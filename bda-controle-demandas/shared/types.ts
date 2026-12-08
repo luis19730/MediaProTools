@@ -134,7 +134,22 @@ export interface Demand {
   situacaoPrazo?: string;
   diasRestantes?: number | null;
   prazoRotulo?: string;
+  /** Momento em que a demanda passou a status terminal (Concluída/Arquivada). */
+  concluidoEm?: string;
   atualizadoEm: string;
+}
+
+export type NotificationKind = 'prazo_vencido' | 'prazo_48h' | 'prazo_7d';
+
+export interface AppNotification {
+  id: string;
+  tipo: NotificationKind;
+  faixa: string | null;
+  titulo: string;
+  mensagem: string;
+  demandaId: string | null;
+  lida: boolean;
+  criadaEm: string;
 }
 
 export interface ExtractedDocumentResult {

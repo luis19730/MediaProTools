@@ -12,7 +12,7 @@ import {
   Sparkles,
   Users,
 } from 'lucide-react';
-import type { Demand, DemandHistoryEventInput, OmRecord, UserRole, ResponseModel, UserSession } from '../shared/types';
+import type { AppNotification, Demand, DemandHistoryEventInput, OmRecord, UserRole, ResponseModel, UserSession } from '../shared/types';
 import { evaluateDeadline } from '../shared/deadlines';
 import { isTerminalStatus } from '../shared/heuristics';
 import { fetchApiHealth, type HealthStatus } from './services/apiClient';
@@ -31,6 +31,7 @@ import {
 } from './utils/storage';
 import {
   fetchAllDemands,
+  fetchDemand,
   fetchOms,
   fetchModels,
   createDemand,
@@ -43,6 +44,10 @@ import {
   updateModel,
   deleteModel,
   duplicateModel,
+  fetchNotifications,
+  syncNotifications,
+  markNotificationsRead,
+  clearReadNotifications,
 } from './services/apiClient';
 import { AsseJurLogo } from './components/BrasaoBdaAmv';
 import { LoginScreen } from './components/LoginScreen';
@@ -54,6 +59,7 @@ import { OmsTableTab } from './components/OmsTableTab';
 import { UsersManagementTab } from './components/UsersManagementTab';
 import { SmartReaderPanel } from './components/SmartReaderPanel';
 import { DemandDetailModal } from './components/DemandDetailModal';
+import { NotificationsPanel } from './components/NotificationsPanel';
 import { ModelsLibraryTab } from './components/ModelsLibraryTab';
 
 type AppTab = 'dashboard' | 'demandas' | 'alertas' | 'relatorios' | 'minutas' | 'oms' | 'vinculos' | 'modelos' | 'usuarios';
@@ -79,6 +85,10 @@ export function App() {
 
   const [showAlertsPopup, setShowAlertsPopup] = useState(false);
   const [showSmartReader, setShowSmartReader] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [unreadNotifications, setUnreadNotifications] = useState(0);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
   const [modalDemand, setModalDemand] = useState<{ data: Partial<Demand>; isNew: boolean } | null>(null);
 
   // Initialize auth and load data
@@ -116,6 +126,8 @@ export function App() {
       setDemands([]);
       setOms([]);
       setModels([]);
+      setNotifications([]);
+      setUnreadNotifications(0);
       setError('Sessão expirada. Faça login novamente.');
     };
 
@@ -123,6 +135,71 @@ export function App() {
     return () => window.removeEventListener('bda:unauthorized', handleUnauthorized);
   }, []);
 
+
+  const refreshNotifications = async (runSync = true) => {
+    if (!getStoredAuthToken()) return;
+    setNotificationsLoading(true);
+    try {
+      const data = runSync ? await syncNotifications() : await fetchNotifications();
+      setNotifications(data.notifications);
+      setUnreadNotifications(data.unread);
+    } catch {
+      // Notificações são um complemento: uma falha não deve bloquear o app.
+    } finally {
+      setNotificationsLoading(false);
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    try {
+      const res = await markNotificationsRead({ all: true });
+      setNotifications((prev) => prev.map((item) => ({ ...item, lida: true })));
+      setUnreadNotifications(res.unread);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao marcar notificações como lidas.');
+    }
+  };
+
+  const handleClearRead = async () => {
+    try {
+      const data = await clearReadNotifications();
+      setNotifications(data.notifications);
+      setUnreadNotifications(data.unread);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao limpar notificações.');
+    }
+  };
+
+  const handleOpenNotification = async (notification: AppNotification) => {
+    setShowNotifications(false);
+
+    if (!notification.lida) {
+      try {
+        const res = await markNotificationsRead({ ids: [notification.id] });
+        setNotifications((prev) =>
+          prev.map((item) => (item.id === notification.id ? { ...item, lida: true } : item))
+        );
+        setUnreadNotifications(res.unread);
+      } catch {
+        // Segue para abrir a demanda mesmo se a leitura não for registrada.
+      }
+    }
+
+    if (!notification.demandaId) return;
+
+    const existing = demands.find((demand) => demand.id === notification.demandaId);
+    if (existing) {
+      setModalDemand({ data: existing, isNew: false });
+      return;
+    }
+
+    try {
+      const demand = await fetchDemand(notification.demandaId);
+      setModalDemand({ data: demand, isNew: false });
+    } catch {
+      setError('A demanda desta notificação não está mais disponível.');
+    }
+  };
 
   const loadDataFromServer = async () => {
     // Usa o token (escrito de forma síncrona no login) em vez do estado
@@ -148,6 +225,8 @@ export function App() {
     } finally {
       setSyncing(false);
     }
+
+    void refreshNotifications(true);
   };
 
   const handleLogin = async (nome: string, perfil: UserRole, email?: string, password?: string) => {
@@ -397,6 +476,29 @@ export function App() {
                 </select>
               </div>
             )}
+
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm notification-bell"
+              onClick={() => setShowNotifications(true)}
+              title={
+                unreadNotifications > 0
+                  ? `${unreadNotifications} notificação(ões) não lida(s)`
+                  : 'Notificações'
+              }
+              aria-label={
+                unreadNotifications > 0
+                  ? `Notificações: ${unreadNotifications} não lidas`
+                  : 'Notificações'
+              }
+            >
+              <BellRing size={17} />
+              {unreadNotifications > 0 && (
+                <span className="notification-badge">
+                  {unreadNotifications > 99 ? '99+' : unreadNotifications}
+                </span>
+              )}
+            </button>
 
             <div className="user-info">
               <span className="user-name">{userData?.nome || session.nome}</span>
@@ -663,6 +765,19 @@ export function App() {
             />
           </div>
         </div>
+      )}
+
+      {showNotifications && (
+        <NotificationsPanel
+          notifications={notifications}
+          unread={unreadNotifications}
+          loading={notificationsLoading}
+          onClose={() => setShowNotifications(false)}
+          onRefresh={() => refreshNotifications(true)}
+          onMarkAllRead={handleMarkAllRead}
+          onClearRead={handleClearRead}
+          onOpenDemand={handleOpenNotification}
+        />
       )}
 
       {modalDemand && (

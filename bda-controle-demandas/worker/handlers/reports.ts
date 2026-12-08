@@ -17,6 +17,7 @@ interface ReportRow {
   data_entrada: string;
   data_limite_fatal: string | null;
   updated_at: string;
+  concluido_em: string | null;
 }
 
 function isoDate(value: string | null | undefined): string | null {
@@ -66,7 +67,7 @@ async function loadReportRows(url: URL, env: Env, user: AuthUser): Promise<Repor
 
   const result = await env.DB.prepare(
     `SELECT status, tipo, prioridade, om_origem_nome, responsavel_interno,
-            data_entrada, data_limite_fatal, updated_at
+            data_entrada, data_limite_fatal, updated_at, concluido_em
        FROM demands
       WHERE ${filters.join(' AND ')}${scope.clause}
       ORDER BY data_entrada ASC
@@ -94,6 +95,7 @@ function toReportRows(rows: ReportRow[]): ReportDemandRow[] {
     dataEntrada: row.data_entrada,
     ...(row.data_limite_fatal ? { dataLimiteFatal: row.data_limite_fatal } : {}),
     updatedAt: row.updated_at,
+    ...(row.concluido_em ? { concluidoEm: row.concluido_em } : {}),
   }));
 }
 

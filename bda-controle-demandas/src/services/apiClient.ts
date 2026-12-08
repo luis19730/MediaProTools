@@ -11,9 +11,9 @@ import type {
   DemandType,
   UserRole,
   ResponseModel,
+  AppNotification,
 } from '../../shared/types';
 import type { ReportSummary } from '../../shared/reports';
-
 export interface HealthStatus {
   ok: boolean;
   cloudflareSecretConfigured: boolean;
@@ -266,6 +266,41 @@ function buildReportParams(params: ReportQueryParams): URLSearchParams {
     if (value) searchParams.set(key, value);
   });
   return searchParams;
+}
+
+export interface NotificationsResponse {
+  notifications: AppNotification[];
+  unread: number;
+}
+
+export async function fetchNotifications(): Promise<NotificationsResponse> {
+  const res = await fetchWithAuth('/api/notifications');
+  if (!res.ok) throw new Error('Erro ao carregar notificações');
+  return (await res.json()) as NotificationsResponse;
+}
+
+export async function syncNotifications(): Promise<NotificationsResponse & { created: number }> {
+  const res = await fetchWithAuth('/api/notifications/sync', { method: 'POST' });
+  if (!res.ok) throw new Error('Erro ao sincronizar notificações');
+  return (await res.json()) as NotificationsResponse & { created: number };
+}
+
+export async function markNotificationsRead(payload: {
+  ids?: string[];
+  all?: boolean;
+}): Promise<{ ok: boolean; unread: number }> {
+  const res = await fetchWithAuth('/api/notifications/read', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error('Erro ao marcar notificações como lidas');
+  return (await res.json()) as { ok: boolean; unread: number };
+}
+
+export async function clearReadNotifications(): Promise<NotificationsResponse> {
+  const res = await fetchWithAuth('/api/notifications/clear-read', { method: 'POST' });
+  if (!res.ok) throw new Error('Erro ao limpar notificações');
+  return (await res.json()) as NotificationsResponse;
 }
 
 export async function fetchReportSummary(params: ReportQueryParams = {}): Promise<ReportSummary> {

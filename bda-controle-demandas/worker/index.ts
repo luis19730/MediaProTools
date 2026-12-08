@@ -12,6 +12,7 @@ import { handleLinks } from './handlers/links';
 import { handleUsers } from './handlers/users';
 import { handleDashboardSummary } from './handlers/dashboard';
 import { handleReports } from './handlers/reports';
+import { handleNotifications } from './handlers/notifications';
 import { HttpError, errorJson, withRuntimeHeaders } from './lib/http';
 
 export interface Env {
@@ -111,6 +112,11 @@ async function routeRequest(request: Request, env: Env): Promise<Response> {
   // Relatórios gerenciais (somente leitura)
   if (pathname.startsWith('/api/reports')) {
     return await handleReports(request, env, user);
+  }
+
+  // Notificações internas de prazo
+  if (pathname.startsWith('/api/notifications')) {
+    return await handleNotifications(request, env, user);
   }
 
   // Demands routes

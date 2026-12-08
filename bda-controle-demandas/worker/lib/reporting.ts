@@ -16,6 +16,8 @@ export interface ReportDemandRow {
   dataEntrada: string;
   dataLimiteFatal?: string;
   updatedAt: string;
+  /** Data efetiva de encerramento; cai para updatedAt em registros antigos. */
+  concluidoEm?: string;
 }
 
 export interface ReportMetrics {
@@ -172,7 +174,7 @@ export function summarizeDemandRows(
       if (row.status === 'Concluída') concluidas += 1;
       if (row.status === 'Arquivada') arquivadas += 1;
 
-      const dias = daysBetween(row.dataEntrada, row.updatedAt);
+      const dias = daysBetween(row.dataEntrada, row.concluidoEm ?? row.updatedAt);
       if (dias !== null) {
         somaEncerradasDias += dias;
         qtdEncerradasComData += 1;
@@ -227,7 +229,7 @@ export function summarizeDemandRows(
       groups.set(key, current);
 
       const dias = isTerminalStatus(row.status)
-        ? daysBetween(row.dataEntrada, row.updatedAt)
+        ? daysBetween(row.dataEntrada, row.concluidoEm ?? row.updatedAt)
         : daysBetween(row.dataEntrada, today);
       if (dias !== null) {
         const list = times.get(key) ?? [];
@@ -255,7 +257,7 @@ export function summarizeDemandRows(
       if (entrada) entradas.set(entrada, (entradas.get(entrada) ?? 0) + 1);
 
       if (isTerminalStatus(row.status)) {
-        const encerramento = monthKey(row.updatedAt);
+        const encerramento = monthKey(row.concluidoEm ?? row.updatedAt);
         if (encerramento) {
           encerradasMes.set(encerramento, (encerradasMes.get(encerramento) ?? 0) + 1);
         }

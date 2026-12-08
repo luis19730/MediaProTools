@@ -3,6 +3,7 @@ import type { Env, AuthUser } from '../index';
 import { DEFAULT_OMS_AEROMOVEIS } from '../../shared/omsAeromoveis';
 import type { Demand, DemandStatus, DemandPriority, DemandType, DemandHistoryEventInput, UserRole } from '../../shared/types';
 import { situacaoPrazo, todayIso } from '../../shared/deadlines';
+import { isTerminalStatus } from '../../shared/heuristics';
 import { pagination } from '../lib/http';
 import { demandScope } from '../lib/scope';
 import {
@@ -348,6 +349,7 @@ async function handleCreateDemand(request: Request, env: Env, user: AuthUser): P
       detalhe: `Status inicial: ${body.status || 'Nova'} | OM: ${body.omOrigemNome || 'Não informada'}`,
     }],
     iaMetadata: body.iaMetadata,
+    ...(body.status && isTerminalStatus(body.status) ? { concluidoEm: now } : {}),
     atualizadoEm: now,
   };
 
@@ -357,8 +359,8 @@ async function handleCreateDemand(request: Request, env: Env, user: AuthUser): P
       orgao_demandante, assunto, resumo, responsavel_interno, destinatario_final,
       data_entrada, prazo_interno_revisao, data_limite_fatal,
       partes_envolvidas, anexos, links_drive, minutas, historico, ia_metadata,
-      created_at, updated_at, created_by, updated_by
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      concluido_em, created_at, updated_at, created_by, updated_by
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(
     id,
     demand.protocoloNup,
@@ -381,6 +383,7 @@ async function handleCreateDemand(request: Request, env: Env, user: AuthUser): P
     JSON.stringify(demand.minutas),
     JSON.stringify(demand.historico),
     JSON.stringify(demand.iaMetadata || null),
+    demand.concluidoEm ?? null,
     now,
     now,
     user.id,
@@ -509,6 +512,14 @@ async function handleUpdateDemand(id: string, request: Request, env: Env, user: 
     historico: existing.historico,
   };
 
+  // Data de conclusão explícita: grava na transição para status terminal e
+  // preserva a original; reabrir a demanda limpa o campo.
+  if (isTerminalStatus(updated.status)) {
+    updated.concluidoEm = existing.concluidoEm ?? updated.atualizadoEm;
+  } else {
+    updated.concluidoEm = undefined;
+  }
+
   const explicitEvent = sanitizeHistoryEvent(eventoHistorico);
   const diffEvent = describeDemandChanges(existing, updated);
   const historyEvent = mergeHistoryEvent(explicitEvent, diffEvent);
@@ -533,7 +544,7 @@ async function handleUpdateDemand(id: string, request: Request, env: Env, user: 
       responsavel_interno = ?, destinatario_final = ?, data_entrada = ?,
       prazo_interno_revisao = ?, data_limite_fatal = ?,
       partes_envolvidas = ?, anexos = ?, links_drive = ?, minutas = ?,
-      historico = ?, ia_metadata = ?, updated_at = ?, updated_by = ?
+      historico = ?, ia_metadata = ?, concluido_em = ?, updated_at = ?, updated_by = ?
     WHERE id = ?`
   ).bind(
     updated.protocoloNup,
@@ -556,10 +567,20 @@ async function handleUpdateDemand(id: string, request: Request, env: Env, user: 
     JSON.stringify(updated.minutas),
     JSON.stringify(updated.historico),
     JSON.stringify(updated.iaMetadata || null),
+    updated.concluidoEm ?? null,
     updated.atualizadoEm,
     user.id,
     id
   ).run();
+
+  // Ao encerrar, os alertas de prazo daquela demanda deixam de ser pendentes.
+  if (isTerminalStatus(updated.status)) {
+    await env.DB.prepare(
+      `UPDATE notifications SET lida = 1 WHERE demanda_id = ? AND lida = 0`
+    )
+      .bind(id)
+      .run();
+  }
 
   // Audit log
   await logAudit(env, {
@@ -674,6 +695,7 @@ interface DemandRow {
   minutas: string;
   historico: string;
   ia_metadata: string | null;
+  concluido_em: string | null;
   deleted_at: string | null;
   created_at: string;
   updated_at: string;
@@ -704,6 +726,7 @@ function parseDemandRow(row: DemandRow): Demand {
     minutas: JSON.parse(row.minutas || '[]'),
     historico: JSON.parse(row.historico || '[]'),
     iaMetadata: row.ia_metadata ? JSON.parse(row.ia_metadata) : undefined,
+    concluidoEm: row.concluido_em ?? undefined,
     atualizadoEm: row.updated_at,
   };
 }
