@@ -45,20 +45,18 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     e.preventDefault();
     setError('');
 
-    if (!nome.trim()) {
-      setError('Informe o nome ou posto/graduação do usuário.');
-      return;
-    }
-
     if (mode === 'credentials') {
       if (!email.trim()) {
-        setError('Informe o e-mail para autenticação.');
+        setError('Informe o usuário (nome ou e-mail) para autenticação.');
         return;
       }
       if (!senha) {
         setError('Informe a senha.');
         return;
       }
+    } else if (!nome.trim()) {
+      setError('Informe o nome ou posto/graduação do usuário.');
+      return;
     }
 
     setLoading(true);
@@ -113,60 +111,66 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
         </div>
 
         <form className="login-form" onSubmit={handleSubmit}>
-          <div>
-            <label className="field-label" htmlFor="login-nome">
-              Nome / Posto e Graduação
-            </label>
-            <input
-              id="login-nome"
-              className="input"
-              value={nome}
-              onChange={(e) => {
-                setNome(e.target.value);
-                setError('');
-              }}
-              placeholder="Seu nome completo"
-              disabled={loading}
-            />
-          </div>
+          {mode === 'simple' && (
+            <div>
+              <label className="field-label" htmlFor="login-nome">
+                Nome / Posto e Graduação
+              </label>
+              <input
+                id="login-nome"
+                className="input"
+                value={nome}
+                onChange={(e) => {
+                  setNome(e.target.value);
+                  setError('');
+                }}
+                placeholder="Seu nome completo"
+                disabled={loading}
+              />
+            </div>
+          )}
 
           {mode === 'credentials' && (
             <div>
               <label className="field-label" htmlFor="login-email">
-                E-mail Institucional
+                Usuário
               </label>
               <input
                 id="login-email"
-                type="email"
+                type="text"
                 className="input"
                 value={email}
                 onChange={(e) => {
                   setEmail(e.target.value);
                   setError('');
                 }}
-                placeholder="usuario@exercito.mil.br"
+                placeholder="Ex.: Admin ou admin@bda.local"
                 disabled={loading}
                 autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
               />
             </div>
           )}
 
-          <div>
-            <label className="field-label" htmlFor="login-perfil">
-              Perfil de Acesso
-            </label>
-            <select
-              id="login-perfil"
-              className="select"
-              value={perfil}
-              onChange={(e) => setPerfil(e.target.value as UserRole)}
-              disabled={loading}
-            >
-              <option value="Gestor / Chefia">Gestor / Chefia (Acesso Total)</option>
-              <option value="Analista / Assessor">Analista / Assessor (Operacional)</option>
-              <option value="Consulta">Consulta (Somente Leitura)</option>
-            </select>
-          </div>
+          {mode === 'simple' && (
+            <div>
+              <label className="field-label" htmlFor="login-perfil">
+                Perfil de Acesso
+              </label>
+              <select
+                id="login-perfil"
+                className="select"
+                value={perfil}
+                onChange={(e) => setPerfil(e.target.value as UserRole)}
+                disabled={loading}
+              >
+                <option value="Gestor / Chefia">Gestor / Chefia (Acesso Total)</option>
+                <option value="Analista / Assessor">Analista / Assessor (Operacional)</option>
+                <option value="Consulta">Consulta (Somente Leitura)</option>
+              </select>
+            </div>
+          )}
 
           <div>
             <label className="field-label" htmlFor="login-senha">

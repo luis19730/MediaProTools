@@ -49,20 +49,23 @@ export async function handleAuth(request: Request, env: Env): Promise<Response> 
 }
 
 async function handleLogin(request: Request, env: Env): Promise<Response> {
-  let body: { email: string; password: string };
+  let body: { email?: string; usuario?: string; login?: string; password: string };
   try {
     body = (await request.json()) as typeof body;
   } catch {
     return jsonResponse({ error: 'Corpo JSON inválido.' }, 400);
   }
 
-  if (!body.email || !body.password) {
-    return jsonResponse({ error: 'Email e senha são obrigatórios.' }, 400);
+  const identifier = (body.usuario || body.login || body.email || '').trim();
+  if (!identifier || !body.password) {
+    return jsonResponse({ error: 'Usuário e senha são obrigatórios.' }, 400);
   }
 
-  const user = await env.DB.prepare(
-    `SELECT id, nome, email, password_hash, perfil, ativo FROM users WHERE email = ?`
-  ).bind(body.email.toLowerCase().trim()).first<{
+  // Aceita tanto o e-mail institucional quanto o nome de usuário (ex.: "Admin").
+  // O e-mail tem prioridade; o nome só é aceito quando identifica um único usuário.
+  let user = await env.DB.prepare(
+    `SELECT id, nome, email, password_hash, perfil, ativo FROM users WHERE lower(email) = lower(?)`
+  ).bind(identifier).first<{
     id: string;
     nome: string;
     email: string;
@@ -70,6 +73,26 @@ async function handleLogin(request: Request, env: Env): Promise<Response> {
     perfil: string;
     ativo: number;
   }>();
+
+  if (!user) {
+    const matches = await env.DB.prepare(
+      `SELECT id, nome, email, password_hash, perfil, ativo
+         FROM users
+        WHERE lower(nome) = lower(?)
+        LIMIT 2`
+    ).bind(identifier).all<{
+      id: string;
+      nome: string;
+      email: string;
+      password_hash: string;
+      perfil: string;
+      ativo: number;
+    }>();
+
+    if (matches.results.length === 1) {
+      user = matches.results[0];
+    }
+  }
 
   if (!user || !user.ativo) {
     return jsonResponse({ error: 'Credenciais inválidas.' }, 401);
